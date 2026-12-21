@@ -44,3 +44,4 @@ next-env.d.ts
 /public/vendor
 /eval/results/*.json.tmp
 /.claude
+/scripts/tmp

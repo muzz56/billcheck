@@ -4,6 +4,9 @@
  */
 import { z } from "zod";
 
+// No runtime code generation: keeps the strict CSP (no unsafe-eval) quiet in the browser.
+z.config({ jitless: true });
+
 export const CATEGORIES = [
   "plan",
   "equipment",

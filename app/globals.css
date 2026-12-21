@@ -333,6 +333,7 @@ select {
 /* ---------- Hero ---------- */
 .hero {
   padding: var(--s-7) 0 var(--s-6);
+  overflow-x: clip; /* receipt tags and stamp animate near the edge; never widen the page */
 }
 .hero__grid {
   display: grid;
