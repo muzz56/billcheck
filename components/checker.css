@@ -738,6 +738,213 @@ mark.redacted {
 .breakdown__note strong {
   color: var(--text);
 }
+.taxlike {
+  list-style: none;
+  margin: var(--s-3) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-1);
+}
+.taxlike li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-2) 0;
+  border-bottom: 1px dashed var(--line);
+  color: var(--text);
+}
+.taxlike li:last-child {
+  border-bottom: 0;
+}
+.taxlike .num {
+  margin-left: auto;
+}
+.taxlike__tag {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: var(--r-1);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+/* What changed since last bill */
+.changed {
+  margin-top: var(--s-5);
+  padding: var(--s-5);
+  border-radius: var(--r-3);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--brand);
+}
+@media (min-width: 760px) {
+  .changed {
+    padding: var(--s-6);
+  }
+}
+.changed__title {
+  font-size: 1.05rem;
+  color: var(--text-2);
+  font-family: var(--font-text);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.changed__total {
+  margin-top: var(--s-1);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-2) var(--s-3);
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(1.6rem, 5vw, 2.25rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+.delta {
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  padding: 2px 8px;
+  border-radius: var(--r-1);
+  background: var(--line);
+  color: var(--text-2);
+}
+.delta--up {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.delta--down {
+  background: var(--save-soft);
+  color: var(--save);
+}
+.changed__list {
+  list-style: none;
+  margin: var(--s-4) 0 0;
+  padding: 0;
+  display: grid;
+}
+.chg {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px var(--s-3);
+  align-items: baseline;
+  padding: var(--s-3) 0;
+  border-top: 1px solid var(--line);
+  animation: stage-in var(--t-med) var(--ease-out) both;
+}
+.chg__kind {
+  grid-column: 1 / -1;
+  justify-self: start;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: var(--r-1);
+}
+.chg--up .chg__kind {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.chg--down .chg__kind {
+  background: var(--save-soft);
+  color: var(--save);
+}
+.chg__kind--credit_ending,
+.chg__kind--one_time {
+  background: var(--warn-soft) !important;
+  color: var(--warn) !important;
+}
+.chg__desc {
+  font-weight: 500;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.chg__vals {
+  color: var(--text-2);
+  font-size: 0.925rem;
+  text-align: right;
+}
+.chg__delta {
+  grid-column: 2;
+  justify-self: end;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--text);
+}
+.chg--up .chg__delta {
+  color: var(--danger);
+}
+.chg--down .chg__delta {
+  color: var(--save);
+}
+@media (min-width: 760px) {
+  .chg {
+    grid-template-columns: 10.5rem minmax(0, 1fr) auto auto;
+    align-items: center;
+  }
+  .chg__delta {
+    white-space: nowrap;
+    min-width: 9.5rem;
+  }
+  .chg__kind {
+    grid-column: auto;
+  }
+  .chg__delta {
+    grid-column: auto;
+    text-align: right;
+  }
+}
+.changed__none {
+  margin-top: var(--s-4);
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  color: var(--text-2);
+}
+.changed__none svg {
+  color: var(--save);
+  flex: none;
+}
+.changed__fine {
+  margin-top: var(--s-3);
+  font-size: 0.875rem;
+  color: var(--text-3);
+}
+.changed__fine strong {
+  color: var(--text);
+}
+
+.nudge {
+  margin-top: var(--s-5);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3) var(--s-4);
+  padding: var(--s-4) var(--s-5);
+  border-radius: var(--r-2);
+  border: 1px dashed var(--line-strong);
+}
+.nudge > svg {
+  color: var(--brand);
+  flex: none;
+}
+.nudge > div {
+  flex: 1 1 260px;
+}
+.nudge__title {
+  font-weight: 600;
+}
+.nudge p:not(.nudge__title) {
+  color: var(--text-2);
+  font-size: 0.925rem;
+}
 
 .flags {
   list-style: none;

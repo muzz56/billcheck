@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "BillCheck",
     short_name: "BillCheck",
-    description: "Find avoidable fees on your phone, internet, TV and utility bills.",
+    description: "See what changed on your phone or internet bill, and get it removed.",
     start_url: "/",
     display: "standalone",
     background_color: "#0d1517",

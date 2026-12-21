@@ -11,10 +11,10 @@ export interface SampleCase {
   bills: BillSpec[];
 }
 
-export const SAMPLE_CASES: SampleCase[] = [
+const ALL_SAMPLES: SampleCase[] = [
   {
     id: "mobile",
-    title: "Mobile, 2 lines",
+    title: "Phone, 2 lines",
     blurb: "Kestrel Mobile · insurance, a music trial and a promo about to end",
     bills: [
       {
@@ -165,8 +165,8 @@ export const SAMPLE_CASES: SampleCase[] = [
   },
   {
     id: "mobile-two-months",
-    title: "Mobile, 2 months",
-    blurb: "Kestrel Mobile · October vs November, to spot a quiet price increase",
+    title: "Phone, last 2 months",
+    blurb: "Kestrel Mobile · October vs November: a quiet plan and fee increase",
     bills: [
       {
         provider: "Kestrel Mobile",
@@ -219,7 +219,70 @@ export const SAMPLE_CASES: SampleCase[] = [
       },
     ],
   },
+  {
+    id: "internet-compare",
+    title: "Home internet, last 2 months",
+    blurb: "Fernway Fibre · a credit ended, a new fee and an extra rental appeared",
+    bills: [
+      {
+        provider: "Fernway Fibre",
+        providerAddress: "88 Harbourfront Lane, Halifax, NS B3J 1S9",
+        service: "internet",
+        currency: "CAD",
+        customer: {
+          name: "Owen Castellanos",
+          street: "315 Aberdeen Avenue",
+          city: "Hamilton, ON L8P 2S2",
+          account: "FF-7731-0428",
+          email: "owen.c@example.com",
+        },
+        issueDate: "2026-10-03",
+        period: "Oct 3 - Nov 2, 2026",
+        dueDate: "Oct 24, 2026",
+        previousBalance: 87.01,
+        messages: ["This is the last month of your Welcome credit."],
+        style: 0,
+        items: [
+          { d: "Fibre 500 plan", a: 85, c: "plan", r: true, s: "Internet" },
+          { d: "Wi-Fi gateway rental", a: 12, c: "equipment", r: true, s: "Equipment" },
+          { d: "Welcome credit (6 of 6)", a: -15, c: "discount", r: true, s: "Credits", flag: "promo_ending" },
+          { d: "Autopay discount", a: -5, c: "discount", r: true, s: "Credits", flag: "missing_discount" },
+          { d: "HST 13%", a: 10.01, c: "government_tax", r: true, s: "Taxes" },
+        ],
+      },
+      {
+        provider: "Fernway Fibre",
+        providerAddress: "88 Harbourfront Lane, Halifax, NS B3J 1S9",
+        service: "internet",
+        currency: "CAD",
+        customer: {
+          name: "Owen Castellanos",
+          street: "315 Aberdeen Avenue",
+          city: "Hamilton, ON L8P 2S2",
+          account: "FF-7731-0428",
+          email: "owen.c@example.com",
+        },
+        issueDate: "2026-11-03",
+        period: "Nov 3 - Dec 2, 2026",
+        dueDate: "Nov 24, 2026",
+        previousBalance: 87.01,
+        messages: ["New: Whole-home Wi-Fi extender added to your account."],
+        style: 0,
+        items: [
+          { d: "Fibre 500 plan", a: 90, c: "plan", r: true, s: "Internet", flag: "price_increase" },
+          { d: "Wi-Fi gateway rental", a: 12, c: "equipment", r: true, s: "Equipment", flag: "equipment_rental" },
+          { d: "Wi-Fi extender rental", a: 6, c: "equipment", r: true, s: "Equipment", flag: "equipment_rental" },
+          { d: "Network access fee", a: 4.95, c: "company_fee", r: true, s: "Fees", flag: "price_increase" },
+          { d: "HST 13%", a: 14.68, c: "government_tax", r: true, s: "Taxes" },
+        ],
+      },
+    ],
+  },
 ];
+
+/** Phone and internet first; month-over-month comparisons lead. */
+const ORDER = ["mobile-two-months", "internet-compare", "mobile", "internet", "tv", "electricity"];
+export const SAMPLE_CASES: SampleCase[] = ORDER.map((id) => ALL_SAMPLES.find((c) => c.id === id)!);
 
 export function sampleBills(c: SampleCase) {
   return c.bills.map((b, i) => ({

@@ -28,6 +28,12 @@ describe("redact", () => {
     expect(r.text).not.toMatch(/Hi Jordan/);
   });
 
+  it("finds a street with no suffix by the city line under it, and the name above", () => {
+    const r = redact("HALCYON MOBILE\n\nArjun Mehta\n2210 Kingsway\nVancouver, BC V5N 2T7\n\nPlan 45.00");
+    expect(r.text).not.toMatch(/Arjun|Mehta|Kingsway|V5N/);
+    expect(r.text).toContain("Plan 45.00");
+  });
+
   it("hides names after labels and user-supplied extra terms", () => {
     const r = redact("Customer name: Mei-Ling Cho\nService at the Maple Grove house", ["Maple Grove"]);
     expect(r.text).not.toMatch(/Mei-Ling|Maple Grove/);
@@ -43,7 +49,7 @@ describe("redact", () => {
     expect(r.text).not.toMatch(/L8P|YO10/);
   });
 
-  it("removes every customer detail from all 25 eval bills", () => {
+  it("removes every customer detail from every eval bill", () => {
     for (const c of EVAL_CASES) {
       for (const b of c.bills) {
         const out = redact(renderBill(b)).text;

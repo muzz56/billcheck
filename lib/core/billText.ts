@@ -16,6 +16,8 @@ export interface SpecItem {
   s?: string;
   /** Expected flag for this item, if any. */
   flag?: FlagType;
+  /** Key linking the same charge across months when its wording differs. Defaults to lineKey(d). */
+  k?: string;
 }
 
 export interface BillSpec {

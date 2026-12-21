@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-export const alt = "BillCheck: find the fees you never agreed to";
+export const alt = "BillCheck: see what changed on your phone or internet bill, and get it removed";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -10,11 +10,11 @@ const bold = await readFile(join(process.cwd(), "assets/fonts/bricolage-grotesqu
 const semi = await readFile(join(process.cwd(), "assets/fonts/bricolage-grotesque-latin-600-normal.woff"));
 
 const rows: [string, string, boolean][] = [
-  ["Unlimited plan", "90.00", false],
-  ["Device protection", "15.00", true],
+  ["Unlimited plan  was 90", "95.00", true],
+  ["Device protection  new", "15.00", true],
   ["Music Premium (trial)", "10.99", true],
   ["Loyalty credit 12 of 12", "-20.00", true],
-  ["Paper bill fee", "2.50", true],
+  ["Admin & network fee", "3.98", false],
   ["State sales tax", "4.12", false],
 ];
 
@@ -33,11 +33,12 @@ export default function OpengraphImage() {
           </div>
           <div style={{ display: "flex", flexDirection: "column" }}>
             <div style={{ fontSize: 78, fontWeight: 700, lineHeight: 1.02, letterSpacing: -3, display: "flex", flexWrap: "wrap" }}>
-              <span>Find the fees you&nbsp;</span>
-              <span style={{ background: "rgba(255,92,147,0.4)", padding: "0 6px" }}>never agreed to.</span>
+              <span>See&nbsp;</span>
+              <span style={{ background: "rgba(255,92,147,0.4)", padding: "0 6px" }}>what changed</span>
+              <span>&nbsp;on your phone bill.</span>
             </div>
             <div style={{ fontSize: 30, fontWeight: 600, color: "#b0c3bf", marginTop: 28 }}>
-              Free bill checker. Redacted on your device.
+              Free, private, built for phone and internet bills.
             </div>
           </div>
         </div>
@@ -66,8 +67,8 @@ export default function OpengraphImage() {
               </div>
             ))}
             <div style={{ display: "flex", justifyContent: "space-between", marginTop: 16, paddingTop: 12, borderTop: "2px dashed #cfc8ba", fontWeight: 700 }}>
-              <span>Could save</span>
-              <span style={{ color: "#08794a" }}>~ $48/mo</span>
+              <span>Since last bill</span>
+              <span style={{ color: "#b4251f" }}>+ $31.48</span>
             </div>
           </div>
         </div>

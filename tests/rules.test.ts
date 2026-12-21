@@ -38,9 +38,10 @@ describe("normalize", () => {
     currency: "usd",
     providerLabel: "X",
     billTotals: [100],
+    chronology: [1],
     lineItems: [
-      { id: "li1", bill: 1, description: "Modem rental", amount: 14, category: "equipment", recurring: true },
-      { id: "li1", bill: 3, description: "Late fee", amount: 8.5, category: "late_fee", recurring: false },
+      { id: "li1", key: "modem-rental", bill: 1, description: "Modem rental", amount: 14, category: "equipment", recurring: true },
+      { id: "li1", key: "late-fee", bill: 3, description: "Late fee", amount: 8.5, category: "late_fee", recurring: false },
     ],
     flags: [
       { type: "equipment_rental", lineItemIds: ["li1", "nope"], title: "Modem", explanation: "", ask: "", estimatedMonthlySaving: 99, estimatedOneTimeRefund: 0, confidence: "medium" },

@@ -200,6 +200,14 @@ export function BillChecker() {
     }
   };
 
+  // Back to step 1 with the bills kept, to add last month's bill.
+  const addAnother = () => {
+    setResult(null);
+    setError(null);
+    setEditing(null);
+    setStage("add");
+  };
+
   const reset = () => {
     setBills([]);
     setResult(null);
@@ -243,9 +251,11 @@ export function BillChecker() {
           {stage === "add" && (
             <div className="stage" key="add">
               <h3 ref={headingRef} tabIndex={-1} className="stage__title">
-                Add your bill
+                {bills.length === 1 ? "Add last month\u2019s bill" : "Add your bill"}
               </h3>
-              <p className="stage__sub">PDF or photo, one to four bills from the same account. Add two months to catch price increases.</p>
+              <p className="stage__sub">
+                PDF or photo of a phone, internet or TV bill (utilities work too). Add this month and last month to see exactly what changed.
+              </p>
 
               <label
                 className={`drop${dragging ? " is-dragging" : ""}`}
@@ -367,13 +377,27 @@ export function BillChecker() {
                   ))}
                 </ul>
                 <p className="samples__pdfs">
-                  Want to try the upload?{" "}
+                  Want to try the upload? Download fictional PDFs:{" "}
                   {SAMPLE_CASES.slice(0, 4).map((s, i) => (
                     <span key={s.id}>
                       {i > 0 && " · "}
-                      <a href={`/samples/${s.id}.pdf`} download>
-                        {s.title} PDF
-                      </a>
+                      {s.bills.length > 1 ? (
+                        <>
+                          {s.title}{" "}
+                          {s.bills.map((b, bi) => (
+                            <span key={bi}>
+                              {bi > 0 && " + "}
+                              <a href={`/samples/${s.id}-${bi + 1}.pdf`} download>
+                                {b.period.split(" ")[0]}
+                              </a>
+                            </span>
+                          ))}
+                        </>
+                      ) : (
+                        <a href={`/samples/${s.id}.pdf`} download>
+                          {s.title}
+                        </a>
+                      )}
                     </span>
                   ))}
                 </p>
@@ -560,7 +584,7 @@ export function BillChecker() {
 
           {stage === "results" && result && (
             <div className="stage" key="results">
-              <Results data={result} headingRef={headingRef} onReset={reset} />
+              <Results data={result} headingRef={headingRef} onReset={reset} onAddBill={addAnother} />
             </div>
           )}
         </div>

@@ -1,6 +1,6 @@
 # BillCheck
 
-**Find the fees you never agreed to.** BillCheck is a free web app that reads a phone, internet, TV or utility bill, finds the charges worth questioning (avoidable fees, add-ons, rentals, promos about to end, price increases), estimates the saving, and writes a polite, firm call script and email to get them removed.
+**See what changed on your phone or internet bill, and get it removed.** BillCheck is a free web app that compares this month's phone, internet or TV bill with last month's, shows every new charge, price increase and promo that ended, flags the charges worth questioning, and writes a polite, firm call script and email to get them removed. Utility bills work too.
 
 Live: _set after deploy_ · No accounts, no ads, no tracking, no payments.
 
@@ -8,16 +8,40 @@ Live: _set after deploy_ · No accounts, no ads, no tracking, no payments.
 
 ## The problem
 
-People overpay on recurring bills without noticing: a paper-bill fee nobody asked for, a "free preview" that quietly became $15.99 a month, a modem rented for years, a loyalty credit in its final month, a plan that went up $5 with a one-line notice. Each one is small. Together they're often $20 to $60 a month, and getting them removed usually just takes asking.
+Phone and internet bills drift. A plan goes up $5 with a one-line notice, a loyalty credit quietly ends, a "free" protection plan or streaming trial turns paid, an extender rental appears, an autopay discount drops off, a device stays on the bill after it's paid off. Each change is small, the statement rarely says what changed, and the fees are named to look like taxes ("regulatory cost recovery", "network access", "broadcast TV"). Most people only notice that the total is higher.
 
-The hard parts are reading a dense statement, knowing which charges are negotiable (company fees named to look like taxes) and which aren't (real taxes, regulated usage), and knowing what to say. BillCheck does those three things.
+The question people actually have is "why is my bill higher than last month, and what can I do about it?" Answering it means lining up two dense statements, telling company fees from real taxes, and knowing what to say on the phone.
+
+There are plenty of AI bill scanners, negotiation services that take a cut of the savings, and people pasting bills into a chatbot. BillCheck doesn't claim to be the only one. What it aims to be is:
+
+- **Free.** No ads, subscriptions, accounts, upsells or share of savings.
+- **Private.** The file is read on your device, personal details are redacted there, and you approve the exact text that's sent.
+- **Telecom-aware.** It knows the usual mobile, internet and TV fees, credits, rentals and device payments.
+- **Measured.** The month-over-month comparison is computed, not generated, and an eval set reports how often the right charges and changes are found.
 
 ## How it works
 
-1. **Add a bill.** Drop a PDF or photo, paste text, or try one of five fictional sample bills. Text is extracted in the browser: pdf.js for PDFs, Tesseract.js (OCR) for photos and scanned PDFs. Up to four bills can be compared.
+1. **Add this month's bill and last month's.** Drop PDFs or photos, paste text, or try one of six fictional samples (two are month-over-month pairs). Text is extracted in the browser: pdf.js for PDFs, Tesseract.js (OCR) for photos and scanned PDFs. One bill works too; up to four can be added.
 2. **Check what's sent.** Personal details are replaced with placeholders on the device. The user sees the exact outgoing text, can compare it with the original, hide extra words, or edit it.
-3. **Analyze.** A server route sends the redacted text to Claude, which returns structured line items and flags validated with zod. If the model is unavailable, a rule-based analyzer answers instead, and the UI says so.
-4. **Ask.** Flags become an editable call script and an email/chat message. Users choose which charges to include.
+3. **Analyze.** A server route sends the redacted text to Claude, which returns structured line items (each with a stable `key` that is the same on every bill), the bills' order by statement date, and flags, all validated with zod. If the model is unavailable, a rule-based analyzer answers instead, and the UI says so.
+4. **What changed.** With two or more bills, the results lead with a "What changed since your last bill" panel: price increases (old → new, dollars and percent), new charges, credits that ended or end next bill, plan changes and one-time charges, plus the change in the total. It's computed in [`lib/core/changes.ts`](lib/core/changes.ts) by matching line items by key, so the numbers always come from the bills themselves. With one bill, the results suggest adding last month's.
+5. **Ask.** Flags become an editable call script and an email/chat message. Users choose which charges to include.
+
+### What it flags
+
+| Flag | Examples |
+|---|---|
+| Price increase | Plan or fee higher than last bill; a new company fee; a price change the bill announces |
+| Promo ending | A credit in its final month ("12 of 12"), or a promo or loyalty credit that disappeared since last bill |
+| Missing discount | Autopay or paperless discount that dropped off, or one the bill advertises but doesn't apply |
+| Device payment | Still charged after the final installment, or a device credit that stopped while payments continue |
+| Add-on | Protection or insurance, cloud storage, calling packs, premium channels, trials that turned paid |
+| Equipment rental | Modem, gateway, extender or TV box rentals; high confidence if the bill says you own your equipment |
+| Usage charge | Data overage or extra data, with a suggestion to find a plan that fits |
+| Avoidable fee | Paper bill, pay-by-phone, card processing and convenience fees |
+| Late fee, one-time charge | Late fees, SIM replacement, activation and technician visits |
+
+Company fees named like taxes (administrative, regulatory or cost recovery, network or line access, broadcast TV, regional sports) are listed separately as "set by the company", and real taxes and government charges are shown as non-negotiable. They aren't counted as savings unless they went up or are new.
 
 ## Privacy design
 
@@ -28,7 +52,7 @@ Privacy is a feature, not a footnote, so it's built into the flow:
 - **The user approves the exact text.** Nothing is sent until they press Analyze on the review screen.
 - **No file names, no storage, no logs of content.** Bills are sent as "Bill 1", "Bill 2". The API route keeps nothing and logs only an error reason code.
 - **No cookies, no analytics.** The only thing saved is the theme choice in `localStorage`. Rate limiting uses a one-way hash of the IP, kept in memory only.
-- A test checks that no customer name, street, account number, phone or email from any of the 25 eval bills survives redaction, and that every charge amount does.
+- A test checks that no customer name, street, account number, phone or email from any of the 47 eval statements survives redaction, and that every charge amount does. (It caught a street with no suffix, "2210 Kingsway", which is now found by the city line under it.)
 
 The [privacy page](app/privacy/page.tsx) says this in plain language, including that redaction can miss unusual cases.
 
@@ -41,10 +65,11 @@ app/
   privacy/, not-found, error, global-error, sitemap, robots, manifest, OG image, icons
 components/
   BillChecker.tsx         add → review → analyzing → results state machine
-  Results.tsx             savings, breakdown, flags, charges table, call script / email
+  Results.tsx             what changed, savings, breakdown, flags, charges table, call script / email
 lib/core/                 shared, framework-free TypeScript (ready for an Expo app)
   schema.ts               zod schemas: Analysis, LineItem, Flag, request limits
   redact.ts               on-device redaction
+  changes.ts              "what changed" diff between the two latest bills, tax-like fee detection
   rules.ts                rule-based analyzer (fallback + eval baseline)
   prompt.ts               system prompt and bill message
   normalize.ts            makes model output safe to render (ids, links, savings caps)
@@ -54,7 +79,7 @@ lib/server/
   claude.ts               Anthropic SDK call with structured output
   rateLimit.ts            per-IP sliding window + global cap
 lib/client/extract.ts     pdf.js + Tesseract.js extraction
-eval/                     25-bill eval set and runner
+eval/                     34-case eval set (13 month-over-month pairs) and runner
 ```
 
 **Model call.** `client.beta.messages.parse()` with `output_config.format: betaZodOutputFormat(AnalysisSchema)`, so the response is validated against the same zod schema the UI uses, then passed through `normalizeAnalysis`. The default model is `claude-opus-5-5` at `effort: "low"` (extraction doesn't need deep reasoning), with server-side refusal fallback (`fallbacks: "default"`). `BILLCHECK_MODEL` and `BILLCHECK_EFFORT` env vars override both, e.g. `claude-haiku-5-5` for a much cheaper run. The prompt treats bill text as data and tells the model to ignore instructions inside it.
@@ -67,11 +92,12 @@ eval/                     25-bill eval set and runner
 
 ## Eval
 
-`npm run eval` renders 25 fictional bills (29 statements, including 4 two-month comparisons, CAD and GBP bills, and clean bills with nothing to flag) in four layouts: dotted columns, plain tables, one-cell-per-line (how pdf.js often splits PDFs), and noisy OCR-style text. Each goes through the same redaction as the app, then gets analyzed and scored against the labels in its spec.
+`npm run eval` renders 34 fictional cases (47 statements) in four layouts: dotted columns, plain tables, one-cell-per-line (how pdf.js often splits PDFs), and noisy OCR-style text. 13 cases are month-over-month pairs covering price increases, ended and ending credits, a dropped autopay discount, new add-ons and fees, a plan change, a data overage, a device paid off but still charged, and two no-change controls. There are also CAD and GBP bills and clean bills with nothing to flag. Every carrier, person and number is invented. Each statement goes through the same redaction as the app, then gets analyzed and scored against the labels in its spec.
 
 - **Extraction accuracy:** share of expected line items found with the right amount, category and recurring flag.
 - **Item recall / precision:** line items matched by bill and amount (best description match).
 - **Flag precision / recall:** a flag counts when its type matches and it points at the expected line item.
+- **What changed precision / recall** (pairs only): a change counts when its kind (went up, new charge, credit ended, credit ending, plan changed, one-time, ...) and its old and new amounts match. The expected changes come from running the same diff on the specs' exact line items, so this measures whether the engine reads both bills correctly and keys the same charge consistently; the diff logic itself has hand-written unit tests in [`tests/changes.test.ts`](tests/changes.test.ts). A no-change control passes when no change is reported.
 - **Cost per bill:** from the API's token usage at list prices ([`lib/core/pricing.ts`](lib/core/pricing.ts)).
 
 ```bash
@@ -83,12 +109,12 @@ npm run eval -- --endpoint https://<deployment>/api/analyze   # through the live
 Results ([`eval/results/RESULTS.md`](eval/results/RESULTS.md)):
 
 <!-- EVAL:START -->
-| Engine | Bills | Extraction accuracy | Item recall | Item precision | Flag precision | Flag recall | Cost per bill | Avg latency |
-|---|---|---|---|---|---|---|---|---|
-| rules | 29 | 86.2% | 100.0% | 100.0% | 97.9% | 85.2% | $0.0000 | 0.0 s |
+| Engine | Cases (pairs) | Bills | Extraction accuracy | Item recall | Flag precision | Flag recall | What changed: precision | What changed: recall | Cost per bill | Avg latency |
+|---|---|---|---|---|---|---|---|---|---|---|
+| rules | 34 (13) | 47 | 94.6% | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | $0.0000 | 0.0 s |
 <!-- EVAL:END -->
 
-The rules engine was written alongside these bill layouts, so its numbers flatter it: on real statements with unfamiliar wording it misses far more. It's there as a fallback and a baseline, not the product.
+The rules engine was tuned on these exact cases and layouts, so its perfect scores mean "no regressions", not "this works on your bill": on real statements with unfamiliar wording it misses far more. It's there as a fallback and a baseline, not the product. The Claude row is added after a run with a key (`--engine claude` or `--endpoint`).
 
 ## Running locally
 
@@ -97,7 +123,7 @@ Requires Node 20.9 or newer.
 ```bash
 npm install          # also copies pdf.js and Tesseract assets into public/vendor
 npm run dev
-npm test             # vitest: redaction, rules, normalization, request limits
+npm test             # vitest: redaction, rules, what-changed diff, normalization
 npm run eval
 ```
 

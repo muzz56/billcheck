@@ -1,11 +1,11 @@
 import type { CSSProperties } from "react";
 
 const ROWS: { label: string; amount: string; tag?: string }[] = [
-  { label: "Unlimited plan, 2 lines", amount: "90.00" },
-  { label: "Device protection", amount: "15.00", tag: "Add-on" },
+  { label: "Unlimited plan, 2 lines", amount: "95.00", tag: "Up $5" },
+  { label: "Device protection", amount: "15.00", tag: "New" },
   { label: "Music Premium (trial)", amount: "10.99", tag: "Trial ended" },
   { label: "Loyalty credit 12 of 12", amount: "-20.00", tag: "Ends soon" },
-  { label: "Admin & network fee", amount: "3.98" },
+  { label: "Admin & network fee", amount: "3.98", tag: "Not a tax" },
   { label: "Paper bill fee", amount: "2.50", tag: "Avoidable" },
   { label: "State sales tax", amount: "4.12" },
 ];
@@ -41,11 +41,11 @@ export function Receipt() {
         <hr className="receipt__sep" />
         <div className="receipt__total">
           <span>TOTAL DUE</span>
-          <span>$106.59</span>
+          <span>$111.59</span>
         </div>
       </div>
       <div className="receipt__stamp">
-        <small>could save</small>≈ $48/mo
+        <small>since last bill</small>+ $31.48
       </div>
     </div>
   );

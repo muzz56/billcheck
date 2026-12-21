@@ -1,3 +1,4 @@
+import { chronologyOf, computeChanges } from "./changes";
 import type { Analysis, Flag, FlagType, ServiceType } from "./schema";
 
 const SERVICE_WORDS: Record<ServiceType, string> = {
@@ -19,6 +20,9 @@ const IF_NO: Record<FlagType, string> = {
   one_time_charge: "Can you check the notes on this charge? If it was caused by a problem on your side, I'd like it credited.",
   promo_ending: "If there's nothing you can offer, could you transfer me to the loyalty or retention team?",
   price_increase: "Is there a plan that gives me what I have now at my previous price?",
+  device_payment: "Can you check when my device balance reached zero and refund anything charged after that?",
+  missing_discount: "Can you check my autopay and paperless settings and apply the discount from today, with a credit for this bill?",
+  usage_charge: "Which plan or add-on would have covered this, and can you credit at least part of it as a one-time courtesy?",
 };
 
 export function money(n: number, currency: string) {
@@ -30,8 +34,9 @@ export function money(n: number, currency: string) {
 }
 
 function amountOf(a: Analysis, f: Flag) {
+  const order = chronologyOf(a);
   const items = a.lineItems.filter((li) => f.lineItemIds.includes(li.id));
-  const latest = items.sort((x, y) => y.bill - x.bill)[0];
+  const latest = items.sort((x, y) => order.indexOf(y.bill) - order.indexOf(x.bill))[0];
   return latest ? money(Math.abs(latest.amount), a.currency) : "";
 }
 
@@ -50,6 +55,12 @@ export function buildCallScript(a: Analysis, flags: Flag[]): string {
   lines.push("BEFORE YOU CALL");
   lines.push("- Have your account number ready. It's on your bill.");
   lines.push("- Write down the agent's name and ask for a reference number at the end.");
+  const report = computeChanges(a);
+  if (report && report.totalAfter > report.totalBefore) {
+    lines.push(
+      `- Your bill went from ${money(report.totalBefore, a.currency)} to ${money(report.totalAfter, a.currency)} since the last one. Mention it: it shows you've been paying attention.`,
+    );
+  }
   lines.push("");
   lines.push("OPENING");
   lines.push(

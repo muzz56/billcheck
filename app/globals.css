@@ -371,11 +371,12 @@ select {
   vertical-align: 2px;
 }
 .hero h1 {
-  font-size: clamp(2.4rem, 6.4vw, 4.4rem);
+  font-size: clamp(2.2rem, 5.2vw, 3.6rem);
   letter-spacing: -0.035em;
-  line-height: 1.02;
+  line-height: 1.04;
   font-weight: 700;
-  max-width: 13ch;
+  max-width: 17ch;
+  text-wrap: balance;
 }
 .hero h1 .hl {
   background: linear-gradient(transparent 58%, var(--mark-strong) 58%, var(--mark-strong) 92%, transparent 92%);
@@ -531,10 +532,10 @@ select {
 .receipt__stamp {
   position: absolute;
   right: -18px;
-  bottom: 34px;
+  bottom: -14px;
   transform: rotate(-8deg);
-  border: 2px solid var(--save);
-  color: var(--save);
+  border: 2px solid var(--danger);
+  color: var(--danger);
   background: var(--bg);
   font-family: var(--font-display);
   font-weight: 700;
@@ -543,7 +544,7 @@ select {
   line-height: 1.15;
   text-align: center;
   animation: stamp 380ms var(--ease-out) both;
-  animation-delay: 1.7s;
+  animation-delay: 2.2s;
 }
 .receipt__stamp small {
   display: block;

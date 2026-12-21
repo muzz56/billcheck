@@ -1,3 +1,4 @@
+import { chronologyOf, lineKey } from "./changes";
 import type { Analysis, Flag } from "./schema";
 
 const round = (n: number) => Math.round(n * 100) / 100;
@@ -17,6 +18,7 @@ export function normalizeAnalysis(a: Analysis, billCount: number): Analysis {
       return {
         ...li,
         id,
+        key: (li.key ?? "").trim().slice(0, 60) || lineKey(li.description),
         bill: Math.min(Math.max(1, Math.round(li.bill || 1)), billCount),
         amount: round(li.amount),
         description: li.description.trim().slice(0, 140),
@@ -42,10 +44,12 @@ export function normalizeAnalysis(a: Analysis, billCount: number): Analysis {
     });
   }
 
+  const billTotals = a.billTotals.slice(0, billCount).map(round);
   return {
     ...a,
+    chronology: chronologyOf({ chronology: a.chronology, billTotals: Array(billCount).fill(0), lineItems }),
     currency: /^[A-Z]{3}$/.test(a.currency) ? a.currency : "USD",
-    billTotals: a.billTotals.slice(0, billCount).map(round),
+    billTotals,
     lineItems,
     flags,
     notes: a.notes.slice(0, 3),

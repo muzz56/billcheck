@@ -93,6 +93,8 @@ const NOT_A_NAME = new Set(
     "communications", "internet", "utilities", "utility", "home", "network", "new", "previous",
     "invoice", "usage", "taxes", "fees", "credit", "credits", "promo", "discount", "line", "lines",
     "period", "box", "po", "customer service", "support", "help", "online", "autopay", "paper",
+    "fibre", "broadband", "satellite", "cellular", "phone", "telephone", "telecommunications", "media",
+    "digital", "networks", "hydro", "electricity", "group", "systems", "wifi", "streaming", "connect",
   ].map((w) => w.toLowerCase()),
 );
 
@@ -199,6 +201,30 @@ export function redact(input: string, extraTerms: string[] = []): RedactionResul
     const value = m[1].trim();
     const start = m.index + m[0].lastIndexOf(value);
     addresses.push({ start, end: start + value.length, kind: "address", original: value });
+  }
+  // A street with no suffix ("2210 Kingsway") still sits on the line above the city and postal code.
+  {
+    const lines = text.split("\n");
+    let pos = 0;
+    const starts = lines.map((l) => {
+      const s = pos;
+      pos += l.length + 1;
+      return s;
+    });
+    const cityLines = new Set(
+      addresses
+        .filter((a) => !/^\d/.test(a.original))
+        .map((a) => starts.findIndex((s, i) => a.start >= s && a.start < s + lines[i].length + 1)),
+    );
+    for (const i of cityLines) {
+      if (i <= 0) continue;
+      const line = lines[i - 1];
+      const m = line.match(/^(\s*)(\d{1,6}[A-Z]?[ \t]+\p{L}[\p{L}.' -]{2,40}?)\s*$/u);
+      if (!m) continue;
+      const start = starts[i - 1] + m[1].length;
+      if (addresses.some((a) => a.start <= start && a.end > start)) continue;
+      addresses.push({ start, end: start + m[2].length, kind: "address", original: m[2] });
+    }
   }
   found.push(...addresses);
 

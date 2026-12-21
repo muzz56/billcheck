@@ -28,6 +28,9 @@ export const FLAG_TYPES = [
   "equipment_rental",
   "late_fee",
   "one_time_charge",
+  "device_payment",
+  "missing_discount",
+  "usage_charge",
 ] as const;
 
 export const SERVICE_TYPES = [
@@ -43,6 +46,11 @@ export const SERVICE_TYPES = [
 
 export const LineItemSchema = z.object({
   id: z.string().describe("Short id like li1, li2. Unique across all bills."),
+  key: z
+    .string()
+    .describe(
+      "Stable kebab-case name for this charge that is identical on every bill where the same charge appears, even if the amount or wording changes slightly, e.g. 'plan', 'line-2-plan', 'device-protection', 'modem-rental', 'loyalty-credit', 'sales-tax'.",
+    ),
   bill: z
     .number()
     .int()
@@ -86,7 +94,10 @@ export const AnalysisSchema = z.object({
     .describe("Provider name as printed on the bill, or 'your provider' if unclear."),
   billTotals: z
     .array(z.number())
-    .describe("Total amount due for each bill, in the order given."),
+    .describe("Total current charges for each bill, in the order given."),
+  chronology: z
+    .array(z.number().int())
+    .describe("Bill numbers ordered oldest to newest by statement date, e.g. [2, 1] if bill 2 is older. [1] for one bill."),
   lineItems: z.array(LineItemSchema),
   flags: z.array(FlagSchema),
   notes: z
@@ -161,4 +172,7 @@ export const FLAG_LABELS: Record<FlagType, string> = {
   equipment_rental: "Equipment rental",
   late_fee: "Late fee",
   one_time_charge: "One-time charge",
+  device_payment: "Device payment",
+  missing_discount: "Missing discount",
+  usage_charge: "Usage charge",
 };

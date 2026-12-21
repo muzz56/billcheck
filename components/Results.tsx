@@ -1,7 +1,8 @@
 "use client";
-import { useMemo, useState, type RefObject } from "react";
-import { Check, Copy, Info, Phone, Mail, Repeat, RotateCcw, TriangleAlert, Sparkle } from "lucide-react";
+import { useState, type RefObject } from "react";
+import { ArrowRight, Check, Copy, FilePlus2, Info, Phone, Mail, Repeat, RotateCcw, TriangleAlert, Sparkle } from "lucide-react";
 import { CATEGORY_LABELS, FLAG_LABELS, type AnalyzeResponse, type Category, type Flag } from "@/lib/core/schema";
+import { CHANGE_LABELS, chronologyOf, computeChanges, isTaxLikeFee, type Change } from "@/lib/core/changes";
 import { totals } from "@/lib/core/normalize";
 import { buildCallScript, buildMessage, money } from "@/lib/core/scripts";
 
@@ -23,16 +24,23 @@ export function Results({
   data,
   headingRef,
   onReset,
+  onAddBill,
 }: {
   data: AnalyzeResponse;
   headingRef: RefObject<HTMLHeadingElement | null>;
   onReset: () => void;
+  onAddBill: () => void;
 }) {
   const { analysis: a, engine, notice } = data;
   const cur = a.currency;
   const fmt = (n: number) => money(n, cur);
-  const billCount = Math.max(1, a.billTotals.length, ...a.lineItems.map((l) => l.bill));
-  const latest = a.lineItems.filter((l) => l.bill === billCount);
+  const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${money(Math.abs(n), cur)}`;
+  const order = chronologyOf(a);
+  const billCount = order.length;
+  const latestBill = order[order.length - 1];
+  const latest = a.lineItems.filter((l) => l.bill === latestBill);
+  const report = computeChanges(a);
+  const taxLike = latest.filter((l) => isTaxLikeFee(l));
   const flaggedIds = new Set(a.flags.flatMap((f) => f.lineItemIds));
 
   const flagKey = (f: Flag, i: number) => `${f.type}-${i}`;
@@ -40,14 +48,14 @@ export function Results({
   const chosen = a.flags.filter((f, i) => selected.has(flagKey(f, i)));
   const t = totals({ ...a, flags: chosen });
 
-  const groups = useMemo(() => {
+  const groups = (() => {
     const out = GROUPS.map((g) => ({
       ...g,
       amount: latest.filter((l) => g.cats.includes(l.category) && l.amount > 0).reduce((s, l) => s + l.amount, 0),
     })).filter((g) => g.amount > 0);
     const credits = latest.filter((l) => l.amount < 0).reduce((s, l) => s + l.amount, 0);
     return { list: out, credits, gross: out.reduce((s, g) => s + g.amount, 0) };
-  }, [latest]);
+  })();
   const companyFees = latest.filter((l) => l.category === "company_fee").reduce((s, l) => s + l.amount, 0);
   const taxes = latest.filter((l) => l.category === "government_tax").reduce((s, l) => s + l.amount, 0);
 
@@ -74,18 +82,28 @@ export function Results({
     setSelected(next);
   };
 
-  const billTotal = a.billTotals[billCount - 1] ?? latest.reduce((s, l) => s + l.amount, 0);
+  const billTotal = a.billTotals[latestBill - 1] ?? latest.reduce((s, l) => s + l.amount, 0);
+  const net = report ? Math.round((report.totalAfter - report.totalBefore) * 100) / 100 : 0;
+  const flagCount = a.flags.length ? `${a.flags.length} ${a.flags.length === 1 ? "charge" : "charges"} worth questioning` : "Your bill looks clean";
+  const title = report
+    ? net > 0
+      ? `Your bill went up ${fmt(net)}`
+      : net < 0
+        ? `Your bill went down ${fmt(-net)}`
+        : "Same total as your last bill"
+    : flagCount;
 
   return (
     <div className="results">
       <div className="results__head">
         <h3 ref={headingRef} tabIndex={-1} className="stage__title">
-          {a.flags.length ? `${a.flags.length} ${a.flags.length === 1 ? "charge" : "charges"} worth questioning` : "Your bill looks clean"}
+          {title}
         </h3>
         <p className="stage__sub">
           {a.providerLabel !== "your provider" ? `${a.providerLabel} · ` : ""}
           {billCount > 1 ? `${billCount} bills compared · ` : ""}
           {a.lineItems.length} charges read
+          {report ? ` · ${flagCount.toLowerCase()}` : ""}
         </p>
       </div>
 
@@ -94,6 +112,8 @@ export function Results({
           <Info size={18} aria-hidden="true" /> {notice}
         </p>
       )}
+
+      {report && <WhatChanged report={report} fmt={fmt} signed={signed} billCount={billCount} />}
 
       <div className="savings">
         <div className="savings__main">
@@ -129,6 +149,19 @@ export function Results({
         </dl>
       </div>
 
+      {!report && (
+        <div className="nudge">
+          <FilePlus2 size={22} aria-hidden="true" />
+          <div>
+            <p className="nudge__title">Add last month&rsquo;s bill to spot increases</p>
+            <p>With two bills, BillCheck shows what changed: new charges, price increases, and promos or credits that ended.</p>
+          </div>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={onAddBill}>
+            Add a bill <ArrowRight size={16} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
       {groups.gross > 0 && (
         <div className="breakdown">
           <p className="breakdown__title">Where the money goes{billCount > 1 ? " (latest bill)" : ""}</p>
@@ -152,17 +185,30 @@ export function Results({
             )}
           </ul>
           {companyFees > 0 && (
-            <p className="breakdown__note">
-              <strong>Company fees aren&rsquo;t taxes.</strong> The {fmt(companyFees)} in fees is set by the provider, even when it&rsquo;s named like a government
-              charge. Taxes ({fmt(taxes)}) are set by law and can&rsquo;t be negotiated.
-            </p>
+            <div className="breakdown__note">
+              <p>
+                <strong>Company fees aren&rsquo;t taxes.</strong> The {fmt(companyFees)} in fees is set by the provider, even when it&rsquo;s named like a government
+                charge. Taxes ({fmt(taxes)}) are set by law and can&rsquo;t be negotiated.
+              </p>
+              {taxLike.length > 0 && (
+                <ul className="taxlike" aria-label="Fees named like taxes">
+                  {taxLike.map((l) => (
+                    <li key={l.id}>
+                      <span>{l.description}</span>
+                      <span className="taxlike__tag">Set by the company</span>
+                      <span className="num">{fmt(l.amount)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           )}
         </div>
       )}
 
       {a.flags.length > 0 ? (
         <>
-          <h4 className="results__h">What to question</h4>
+          <h4 className="results__h">What to question{report ? " on the latest bill" : ""}</h4>
           <ul className="flags">
             {a.flags.map((f, i) => {
               const key = flagKey(f, i);
@@ -202,7 +248,10 @@ export function Results({
           <Sparkle size={22} aria-hidden="true" />
           <div>
             <p className="empty__title">Nothing obvious to question</p>
-            <p>We didn&rsquo;t find avoidable fees, rentals, add-ons or expiring promos. If your bill went up recently, add an older bill to compare.</p>
+            <p>
+              We didn&rsquo;t find avoidable fees, rentals, add-ons or expiring promos.
+              {report ? "" : " If your bill went up recently, add last month's bill to compare."}
+            </p>
           </div>
         </div>
       )}
@@ -218,7 +267,7 @@ export function Results({
       )}
 
       <h4 className="results__h">All charges</h4>
-      {Array.from({ length: billCount }, (_, k) => billCount - k).map((bill) => {
+      {[...order].reverse().map((bill) => {
         const rows = a.lineItems.filter((l) => l.bill === bill);
         const table = (
           <div className="table-scroll">
@@ -256,10 +305,10 @@ export function Results({
           </div>
         );
         return billCount > 1 ? (
-          <details key={bill} className="bill-details" open={bill === billCount}>
+          <details key={bill} className="bill-details" open={bill === latestBill}>
             <summary>
               Bill {bill}
-              {bill === billCount ? " (latest)" : ""} · <span className="num">{fmt(a.billTotals[bill - 1] ?? rows.reduce((s, l) => s + l.amount, 0))}</span>
+              {bill === latestBill ? " (latest)" : report && bill === report.previousBill ? " (previous)" : ""} · <span className="num">{fmt(a.billTotals[bill - 1] ?? rows.reduce((s, l) => s + l.amount, 0))}</span>
             </summary>
             {table}
           </details>
@@ -356,5 +405,78 @@ export function Results({
         </p>
       </div>
     </div>
+  );
+}
+
+const UP_KINDS = new Set(["price_increase", "new_charge", "credit_ended", "credit_ending", "one_time"]);
+
+function WhatChanged({
+  report,
+  fmt,
+  signed,
+  billCount,
+}: {
+  report: NonNullable<ReturnType<typeof computeChanges>>;
+  fmt: (n: number) => string;
+  signed: (n: number) => string;
+  billCount: number;
+}) {
+  const net = Math.round((report.totalAfter - report.totalBefore) * 100) / 100;
+  const pct = report.totalBefore > 0 ? (net / report.totalBefore) * 100 : null;
+  const values = (c: Change) => {
+    if (c.before !== null && c.after !== null && c.kind !== "credit_ending") return `${fmt(c.before)} → ${fmt(c.after)}`;
+    if (c.kind === "credit_ending") return `${fmt(c.after ?? 0)} this bill`;
+    if (c.after === null) return `was ${fmt(c.before ?? 0)}`;
+    return fmt(c.after);
+  };
+  const deltaText = (c: Change) => {
+    if (c.kind === "credit_ending") return `${signed(c.delta)} next bill`;
+    if (c.kind === "one_time") return "once";
+    const pct = c.pct !== null ? ` · ${c.pct > 0 ? "+" : "−"}${Math.abs(c.pct).toFixed(Number.isInteger(c.pct) ? 0 : 1)}%` : "";
+    return `${signed(c.delta)}/mo${pct}`;
+  };
+
+  return (
+    <section className="changed" aria-labelledby="changed-title">
+      <div className="changed__head">
+        <h4 id="changed-title" className="changed__title">
+          What changed since your last bill
+        </h4>
+        <p className="changed__total num">
+          {fmt(report.totalBefore)} <span aria-hidden="true">→</span>
+          <span className="visually-hidden">to</span> {fmt(report.totalAfter)}
+          <span className={`delta ${net > 0 ? "delta--up" : net < 0 ? "delta--down" : ""}`}>
+            {signed(net)}
+            {pct !== null && net !== 0 ? ` (${pct > 0 ? "+" : "−"}${Math.abs(pct).toFixed(1)}%)` : ""}
+          </span>
+        </p>
+        {billCount > 2 && <p className="changed__fine">Comparing bill {report.latestBill} (latest) with bill {report.previousBill}.</p>}
+      </div>
+      {report.changes.length > 0 ? (
+        <ul className="changed__list">
+          {report.changes.map((c, i) => (
+            <li key={`${c.kind}-${i}`} className={`chg ${UP_KINDS.has(c.kind) || (c.kind === "plan_change" && c.delta > 0) ? "chg--up" : "chg--down"}`}>
+              <span className={`chg__kind chg__kind--${c.kind}`}>{CHANGE_LABELS[c.kind]}</span>
+              <span className="chg__desc">{c.description}</span>
+              <span className="chg__vals num">{values(c)}</span>
+              <span className="chg__delta num">{deltaText(c)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="changed__none">
+          <Sparkle size={18} aria-hidden="true" /> No charges changed between these bills{report.taxDelta !== 0 ? " apart from taxes" : ""}.
+        </p>
+      )}
+      <p className="changed__fine">
+        {report.taxDelta !== 0 && <>Taxes changed by {signed(report.taxDelta)}; they follow the rest of the bill. </>}
+        {report.increases > 0 && (
+          <>
+            Increases you can question add up to <strong className="num">{fmt(report.increases)}</strong> a month.{" "}
+          </>
+        )}
+        One-time charges won&rsquo;t repeat.
+      </p>
+    </section>
   );
 }

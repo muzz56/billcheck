@@ -4,12 +4,14 @@ import { BillChecker } from "@/components/BillChecker";
 import { Receipt } from "@/components/Receipt";
 
 const LOOKS_FOR = [
-  ["Paper bill and payment fees", "avoidable", "Charges for paper statements, paying by phone or card. Usually gone when you switch to e-billing or autopay."],
-  ["Add-ons and expired trials", "optional", "Protection plans, premium channels, music or security extras, especially ones that started free."],
-  ["Equipment rentals", "rental", "Modems, routers, extenders and TV boxes you could own, return or replace with an app."],
-  ["Promotions about to end", "ending", "Credits in their final month, so you can ask for a new offer before your price jumps."],
-  ["Price increases", "went up", "Upload two bills and BillCheck compares them line by line. It also catches price changes a bill announces."],
-  ["Late and one-time charges", "one-time", "Late fees, visits and activation charges that providers often waive or credit if you ask."],
+  ["Price increases", "went up", "Plan prices and fees that crept up since last month, shown old → new with the dollar and percent change."],
+  ["Promos and credits that ended", "ended", "Loyalty, welcome and device credits that disappeared, or are in their final month, so you can ask for a new offer."],
+  ["New charges and add-ons", "new", "Protection plans, cloud storage, calling packs and trials that turned paid. Optional, and often added without much notice."],
+  ["Fees named like taxes", "not a tax", "Administrative, regulatory recovery, network access and broadcast TV fees are set by the company. Real taxes are shown apart."],
+  ["Device payments", "paid off?", "A device payment still charged after the last installment, or a device credit that stopped while you're still paying."],
+  ["Missing discounts", "missing", "An autopay or paperless discount that dropped off, or one the bill advertises but doesn't apply."],
+  ["Rentals and overages", "fit", "Modem, gateway and TV box rentals you could own or return, and data overages that mean your plan doesn't fit."],
+  ["Paper, late and one-time fees", "avoidable", "Paper bill and payment fees, late fees and SIM or visit charges that providers often waive if you ask."],
 ] as const;
 
 const FAQ = [
@@ -27,7 +29,11 @@ const FAQ = [
   ],
   [
     "Which bills does it work with?",
-    "Mobile, home internet, TV, electricity, gas and water bills from any provider, in English. PDFs work best. Photos work if the charges are in focus and well lit.",
+    "It's built for phone, home internet and TV bills from any provider, in English, and knows their usual fees, credits and rentals. Electricity, gas and water bills work too. PDFs work best; photos work if the charges are in focus and well lit.",
+  ],
+  [
+    "How is this different from pasting my bill into a chatbot?",
+    "Your name, address and account numbers are removed on your device before anything is sent, and you approve the exact text. The comparison between months is calculated, not guessed, so the old and new amounts always match your bills. And it's tested: an evaluation set of fictional bills measures how often it finds the right charges and changes.",
   ],
   [
     "What happens if the AI is down?",
@@ -47,27 +53,27 @@ export default function Home() {
               <span>Redacted on your device</span>
             </p>
             <h1 id="hero-title">
-              Find the fees you <span className="hl">never agreed&nbsp;to.</span>
+              See <span className="hl">what changed</span> on your phone or internet bill, and get it removed.
             </h1>
             <p className="hero__lede">
-              Drop in a phone, internet, TV or utility bill. BillCheck hides your personal details before anything
-              leaves your device, finds avoidable fees, add-ons and promos about to expire, and writes the call
-              script to get them removed.
+              Add this month&rsquo;s bill and last month&rsquo;s. BillCheck shows every new charge, price increase
+              and promo that ended, flags the fees you can push back on, and writes the call script. Your personal
+              details are hidden on your device before anything is sent.
             </p>
             <ul className="hero__facts">
               <li>
-                <CircleCheck size={18} aria-hidden="true" /> Works with any provider
+                <CircleCheck size={18} aria-hidden="true" /> Phone, internet and TV
               </li>
               <li>
                 <CircleCheck size={18} aria-hidden="true" /> Bills are never stored
               </li>
               <li>
-                <CircleCheck size={18} aria-hidden="true" /> Takes about a minute
+                <CircleCheck size={18} aria-hidden="true" /> Free, no account
               </li>
             </ul>
             <div className="hero__cta">
               <a className="btn btn--primary" href="#check">
-                Check a bill <ArrowDown size={18} aria-hidden="true" />
+                Compare my bills <ArrowDown size={18} aria-hidden="true" />
               </a>
               <a className="btn btn--ghost" href="#samples">
                 Try a sample
@@ -84,20 +90,20 @@ export default function Home() {
         <div className="wrap">
           <div className="section__head">
             <p className="section__kicker">How it works</p>
-            <h2 id="how-title">From bill to phone call in four steps</h2>
+            <h2 id="how-title">From two bills to one phone call</h2>
           </div>
           <ol className="steps">
             <li>
-              <h3>Add your bill</h3>
-              <p>Drop a PDF or snap a photo. The text is read in your browser. You can add up to four bills to compare months.</p>
+              <h3>Add this month and last month</h3>
+              <p>Drop PDFs or snap photos. The text is read in your browser. One bill works too; two show what changed.</p>
             </li>
             <li>
               <h3>Check what&rsquo;s sent</h3>
               <p>Names, addresses, account, phone and card numbers, and emails are replaced with placeholders. You see the exact text first.</p>
             </li>
             <li>
-              <h3>See what to question</h3>
-              <p>Every charge is sorted into plan, equipment, add-ons, company fees and taxes, with the ones worth questioning flagged.</p>
+              <h3>See what changed</h3>
+              <p>New charges, price increases and ended credits come first, then every charge sorted into plan, equipment, add-ons, company fees and real taxes.</p>
             </li>
             <li>
               <h3>Make the ask</h3>
@@ -111,10 +117,10 @@ export default function Home() {
         <div className="wrap">
           <div className="section__head">
             <p className="section__kicker">What it looks for</p>
-            <h2 id="looks-title">The charges that quietly add up</h2>
+            <h2 id="looks-title">Built for phone and internet bills</h2>
             <p className="section__lede">
-              It also separates real taxes from company fees that are named to look like taxes, so you know which
-              charges are worth a conversation.
+              Telecom bills change a little every month and rarely say why. BillCheck knows their usual fees,
+              credits and rentals, and separates real taxes from company fees named to look like them.
             </p>
           </div>
           <ul className="ledger">

@@ -2,6 +2,7 @@
  * Rule-based analyzer. It is the fallback when the model is unavailable and
  * the baseline in the eval. Pure TypeScript: no network, no DOM.
  */
+import { computeChanges, isFinalMonth, isTaxLikeFee, lineKey } from "./changes";
 import type { Analysis, Category, Flag, LineItem, ServiceType } from "./schema";
 
 interface Bill {
@@ -86,12 +87,14 @@ export function categorize(description: string, amount: number): Category {
   if (/\blate\b|past due fee|overdue/.test(d)) return "late_fee";
   if (amount < 0 || /\b(credit|discount|rebate|savings)\b/.test(d)) return "discount";
   if (/\b(tax|gst|hst|pst|qst|vat|911|e911|franchise fee|universal service fund|municipal|county|city fee)\b/.test(d)) return "government_tax";
-  if (/\b(activation|installation|install|technician|setup|set-up|one[- ]time|connection fee|visit|restocking|change fee|upgrade fee)\b/.test(d)) return "one_time";
+  if (/\b(activation|installation|install|technician|setup|set-up|one[- ]time|connection fee|visit|restocking|change fee|upgrade fee|sim card|sim replacement|replacement fee|sim fee)\b/.test(d)) return "one_time";
+  if (/\bline rental\b/.test(d)) return "plan";
+  if (/\b(pack|package|bundle|add-on|addon|plan)\b/.test(d) && /\b(international|long distance|calling|roaming|travel)\b/.test(d)) return "add_on";
   if (UTILITY_USAGE.test(d)) return "usage";
   if (/\b(pay-per-view|ppv|roaming|day pass|overage|long distance|international|usage|data top-?up|movie rental)\b/.test(d)) return "usage";
-  if (/\b(rental|lease|receiver|gateway|modem|router|extender|set[- ]top|device payment|equipment|installment|financing)\b/.test(d)) return "equipment";
+  if (/\b(rental|lease|receivers?|gateway|modem|router|extender|set[- ]top|device payment|equipment|installment|financing)\b/.test(d)) return "equipment";
   if (/\b(fee|surcharge|recovery|administrative|regulatory)\b/.test(d) && !/\bservice charge\b/.test(d)) return "company_fee";
-  if (/\b(protection|insurance|warranty|premium|add-on|addon|music|streaming|movies|dvr|identity|antivirus|security|shield|care plan|bundle extra)\b/.test(d)) return "add_on";
+  if (/\b(protection|insurance|warranty|premium|add-on|addon|music|streaming|movies|dvr|identity|antivirus|security|shield|care plan|bundle extra|voicemail|caller id|channels|extra pack|sports extra|cinema|cloud|backup|storage|hotspot)\b/.test(d)) return "add_on";
   if (/\b(plan|package|service|unlimited|internet|mbps|gig|fiber|fibre|basic|line|tv|talk|text|data)\b/.test(d)) return "plan";
   return "other";
 }
@@ -129,18 +132,39 @@ function detectProvider(text: string): string {
     .replace(/\bTv\b/, "TV");
 }
 
-function norm(description: string) {
-  return description
-    .toLowerCase()
-    .replace(/\(.*?\)/g, "")
-    .replace(/[^a-z ]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
 function fmt(n: number, currency: string) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(n);
 }
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+/** Parses the statement date (or the start of the billing period) to a sortable number. */
+export function detectStatementDate(text: string): number | null {
+  const parse = (s: string): number | null => {
+    let m = s.match(/\b(20\d{2})-(\d{2})-(\d{2})\b/);
+    if (m) return Number(m[1]) * 10000 + Number(m[2]) * 100 + Number(m[3]);
+    m = s.match(/\b([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(20\d{2})\b/);
+    if (m && MONTHS.includes(m[1].toLowerCase())) return Number(m[3]) * 10000 + (MONTHS.indexOf(m[1].toLowerCase()) + 1) * 100 + Number(m[2]);
+    m = s.match(/\b(\d{1,2})\s+([A-Za-z]{3})[a-z]*\.?\s+(20\d{2})\b/);
+    if (m && MONTHS.includes(m[2].toLowerCase())) return Number(m[3]) * 10000 + (MONTHS.indexOf(m[2].toLowerCase()) + 1) * 100 + Number(m[1]);
+    m = s.match(/\b(\d{1,2})\/(\d{1,2})\/(20\d{2})\b/);
+    if (m) return Number(m[3]) * 10000 + Number(m[1]) * 100 + Number(m[2]);
+    return null;
+  };
+  const lines = text.split("\n");
+  for (const label of [/\b(statement|bill|billing|invoice|issue)\s+date\b/i, /\b(billing|service)\s+period\b|\bperiod\b/i]) {
+    for (let i = 0; i < lines.length; i++) {
+      if (!label.test(lines[i])) continue;
+      const v = parse(lines[i].replace(label, "")) ?? parse(lines[i + 1] ?? "");
+      if (v) return v;
+    }
+  }
+  return null;
+}
+
+const DEVICE_PAYMENT = /\b(device payment|device installment|phone payment|installment|financing|device balance)\b/i;
+const AUTOPAY = /\b(auto-?pay|automatic payment|pre-?authori[sz]ed|paperless|e-?bill)\b/i;
+const OWN_EQUIPMENT = /\b(customer[- ]owned|you own your|own (?:modem|router|equipment)|byo(?:d|m)?)\b/i;
 
 export function analyzeWithRules(bills: Bill[]): Analysis {
   const all = bills.map((b) => b.text).join("\n");
@@ -164,6 +188,7 @@ export function analyzeWithRules(bills: Bill[]): Analysis {
             : true;
       lineItems.push({
         id: `li${++n}`,
+        key: lineKey(raw.description),
         bill: bi + 1,
         description: raw.description,
         amount: round(raw.amount),
@@ -175,10 +200,20 @@ export function analyzeWithRules(bills: Bill[]): Analysis {
     billTotals.push(round(totalDue ?? sum));
   });
 
+  // Oldest to newest by statement date when every bill has one, else the order given.
+  const dates = bills.map((b) => detectStatementDate(b.text));
+  const chronology = bills.map((_, i) => i + 1);
+  if (dates.every((d) => d !== null)) chronology.sort((x, y) => dates[x - 1]! - dates[y - 1]! || x - y);
+  const latest = chronology[chronology.length - 1];
+  const previous = chronology.length > 1 ? chronology[chronology.length - 2] : null;
+
   const flags: Flag[] = [];
-  const latest = bills.length;
   const onLatest = lineItems.filter((li) => li.bill === latest);
+  const onPrevious = previous ? lineItems.filter((li) => li.bill === previous) : [];
+  const latestText = bills[latest - 1]?.text ?? "";
   const money = (v: number) => fmt(Math.abs(v), currency);
+  const sameKey = (x: LineItem, y: LineItem) => x.key === y.key;
+  const earlier = (li: LineItem) => onPrevious.filter((x) => sameKey(x, li));
 
   for (const li of onLatest) {
     const d = li.description.toLowerCase();
@@ -204,32 +239,53 @@ export function analyzeWithRules(bills: Bill[]): Analysis {
         estimatedOneTimeRefund: li.amount,
         confidence: "medium",
       });
-    } else if (li.category === "equipment" && /\b(rental|lease|receiver|gateway|modem|router|extender|set[- ]top)\b/.test(d)) {
-      const tv = /\b(receiver|set[- ]top|box)\b/.test(d);
+    } else if (li.category === "equipment" && /\b(rental|lease|receivers?|gateway|modem|router|extender|set[- ]top)\b/.test(d)) {
+      const tv = /\b(receivers?|set[- ]top|box)\b/.test(d);
+      const owned = !tv && OWN_EQUIPMENT.test(latestText);
       flags.push({
         type: "equipment_rental",
         lineItemIds: [li.id],
-        title: `${li.description}`,
-        explanation: tv
-          ? "You may not need every box. Fewer or cheaper boxes, or the provider's streaming app, can cut this."
-          : "Renting this costs a lot over a year. Buying a compatible device often pays for itself in under a year.",
-        ask: tv
-          ? `Can you review my ${li.description.toLowerCase()} and lower or remove it if I return a box?`
-          : `If I use my own compatible equipment, can you remove the ${money(li.amount)} rental charge?`,
+        title: owned ? `${li.description} on your own equipment` : `${li.description}`,
+        explanation: owned
+          ? "The bill says you use your own equipment, but a rental is still charged. That should come off, with a credit for past months."
+          : tv
+            ? "You may not need every box. Fewer or cheaper boxes, or the provider's streaming app, can cut this."
+            : "Renting this costs a lot over a year. Buying a compatible device often pays for itself in under a year.",
+        ask: owned
+          ? `I use my own equipment, so please remove the ${money(li.amount)} rental and credit what I've been charged for it.`
+          : tv
+            ? `Can you review my ${li.description.toLowerCase()} and lower or remove it if I return a box?`
+            : `If I use my own compatible equipment, can you remove the ${money(li.amount)} rental charge?`,
         estimatedMonthlySaving: tv ? round(li.amount / 2) : li.amount,
         estimatedOneTimeRefund: 0,
-        confidence: tv ? "low" : "medium",
+        confidence: owned ? "high" : tv ? "low" : "medium",
       });
     } else if (li.category === "add_on" && !/\bdvr\b/.test(d)) {
+      const protection = /\b(protection|insurance|warranty|care plan|shield)\b/.test(d);
       flags.push({
         type: "add_on",
         lineItemIds: [li.id],
         title: `${li.description}`,
-        explanation: "Add-ons are optional. Check you still want this, especially if it began as a free trial.",
+        explanation: protection
+          ? "Protection plans are optional and add up fast. Check whether your credit card or home insurance already covers your device, and whether the device is worth the yearly cost."
+          : "Add-ons are optional. Check you still want this, especially if it began as a free trial.",
         ask: `Please remove ${li.description} from my account${/trial|preview/.test(d) ? " and credit the charge, since I didn't choose to continue after the trial" : ""}.`,
         estimatedMonthlySaving: li.amount,
         estimatedOneTimeRefund: 0,
         confidence: "medium",
+      });
+    } else if (li.category === "usage" && !li.recurring && li.amount > 0 && /\b(overage|over your|extra data|data top-?up)\b/.test(d)) {
+      flags.push({
+        type: "usage_charge",
+        lineItemIds: [li.id],
+        title: `${li.description}`,
+        explanation: /overage|extra data|top-?up|over your/.test(d)
+          ? "Paying for extra data means your plan may be too small. A plan with more data can cost less than regular overages, and a first overage is often credited."
+          : "Pay-as-you-go charges like roaming add up. Providers often credit part of a first one and can add a cheaper travel or calling pack.",
+        ask: `Can you credit the ${money(li.amount)} ${li.description.toLowerCase()} and move me to an option that fits how I use my plan?`,
+        estimatedMonthlySaving: 0,
+        estimatedOneTimeRefund: li.amount,
+        confidence: /overage|extra data|over your/.test(d) ? "medium" : "low",
       });
     } else if (li.category === "one_time" && li.amount >= 20) {
       flags.push({
@@ -245,16 +301,49 @@ export function analyzeWithRules(bills: Bill[]): Analysis {
     }
   }
 
-  // Promotions that end soon.
+  // Device payments: still charged after the last installment, or the credit stopped early.
+  for (const li of onLatest.filter((x) => x.category === "equipment" && DEVICE_PAYMENT.test(x.description))) {
+    const before = earlier(li).find((x) => isFinalMonth(x.description));
+    const overrun = li.description.match(/\b(\d+)\s*(?:of|\/)\s*(\d+)\b/);
+    if (before || (overrun && Number(overrun[1]) > Number(overrun[2]))) {
+      flags.push({
+        type: "device_payment",
+        lineItemIds: [before?.id, li.id].filter(Boolean) as string[],
+        title: "Device payment charged after it was paid off",
+        explanation: "The last installment was on an earlier bill, but the device payment is still being charged. It should stop, and the extra payment should be refunded.",
+        ask: `My device was paid off, but I was charged ${money(li.amount)} again. Please stop the payment and refund the extra charge.`,
+        estimatedMonthlySaving: li.amount,
+        estimatedOneTimeRefund: 0,
+        confidence: "high",
+      });
+    }
+  }
+  if (previous) {
+    for (const credit of onPrevious.filter((x) => x.amount < 0 && /\b(device|phone|trade-?in|handset)\b/i.test(x.description) && !isFinalMonth(x.description))) {
+      const still = onLatest.some((x) => sameKey(x, credit));
+      const payment = onLatest.find((x) => x.category === "equipment" && DEVICE_PAYMENT.test(x.description));
+      if (!still && payment) {
+        flags.push({
+          type: "device_payment",
+          lineItemIds: [credit.id, payment.id],
+          title: `${credit.description} stopped early`,
+          explanation: `The device credit (${money(credit.amount)}) is gone, but the device payment continues and the credit didn't show it was in its last month. Device credits usually run for the whole payment term.`,
+          ask: `My ${credit.description.toLowerCase()} of ${money(credit.amount)} disappeared while I'm still paying for the device. Please put it back and credit this month.`,
+          estimatedMonthlySaving: Math.abs(credit.amount),
+          estimatedOneTimeRefund: 0,
+          confidence: "medium",
+        });
+      }
+    }
+  }
+
+  // Promotions that end soon, or ended since the last bill.
   const promoEnding =
     /(promo|promotional|discount|credit|offer)[^\n]{0,90}\b(ends?|expires?|expiring|final|last|will go up)\b|\b(ends?|expires?)\b[^\n]{0,60}(promo|promotional|discount|credit)/i;
-  const latestText = bills[latest - 1]?.text ?? "";
+  const PROMO = /\b(promo|promotional|loyalty|introductory|offer|discount|credit|welcome|bonus)\b/i;
   for (const li of onLatest) {
-    if (li.category !== "discount") continue;
-    const d = li.description.toLowerCase();
-    const isPromo = /\b(promo|promotional|loyalty|introductory|offer|discount|credit)\b/.test(d);
-    const finalMonth = /\b(\d+)\s*of\s*\1\b/.test(d);
-    if (isPromo && (finalMonth || promoEnding.test(latestText))) {
+    if (li.category !== "discount" || AUTOPAY.test(li.description)) continue;
+    if (PROMO.test(li.description) && (isFinalMonth(li.description) || promoEnding.test(latestText))) {
       flags.push({
         type: "promo_ending",
         lineItemIds: [li.id],
@@ -267,24 +356,81 @@ export function analyzeWithRules(bills: Bill[]): Analysis {
       });
     }
   }
+  if (previous) {
+    for (const credit of onPrevious.filter((x) => x.amount < 0)) {
+      if (onLatest.some((x) => sameKey(x, credit))) continue;
+      if (flags.some((f) => f.lineItemIds.includes(credit.id))) continue;
+      if (AUTOPAY.test(credit.description)) {
+        flags.push({
+          type: "missing_discount",
+          lineItemIds: [credit.id],
+          title: `${credit.description} is missing`,
+          explanation: `Last bill had a ${money(credit.amount)} discount for autopay or paperless billing. It isn't on this bill. If you still pay that way, it should be back.`,
+          ask: `My ${credit.description.toLowerCase()} of ${money(credit.amount)} is missing from this bill. I still use autopay and paperless billing, so please re-apply it and credit this month.`,
+          estimatedMonthlySaving: Math.abs(credit.amount),
+          estimatedOneTimeRefund: 0,
+          confidence: "high",
+        });
+      } else if (PROMO.test(credit.description) && !/\b(device|phone|trade-?in|handset)\b/i.test(credit.description)) {
+        flags.push({
+          type: "promo_ending",
+          lineItemIds: [credit.id],
+          title: `${credit.description} ended`,
+          explanation: `This ${money(credit.amount)} credit was on your last bill and is gone now, so you pay that much more each month. Providers often have a new offer if you ask.`,
+          ask: `My ${credit.description.toLowerCase()} of ${money(credit.amount)} ended. What offers can you apply so my price goes back to what I was paying?`,
+          estimatedMonthlySaving: Math.abs(credit.amount),
+          estimatedOneTimeRefund: 0,
+          confidence: "medium",
+        });
+      }
+    }
+  }
+  // An autopay discount the bill advertises but doesn't apply.
+  const offer = latestText.match(/\b(?:save|get|discount of)\s*[$£€]?\s?(\d+(?:\.\d{2})?)[^\n]{0,40}?\b(auto-?pay|paperless|e-?bill|pre-?authori[sz]ed)/i);
+  if (offer && !onLatest.some((x) => x.amount < 0 && AUTOPAY.test(x.description)) && !flags.some((f) => f.type === "missing_discount")) {
+    const plan = onLatest.find((x) => x.category === "plan") ?? onLatest[0];
+    if (plan) {
+      const value = Number(offer[1]);
+      flags.push({
+        type: "missing_discount",
+        lineItemIds: [plan.id],
+        title: `${offer[2].replace(/^\w/, (c) => c.toUpperCase())} discount not applied`,
+        explanation: `The bill mentions a ${money(value)} discount for ${offer[2].toLowerCase()}, but none is applied. Setting it up, or asking for it if you already have, lowers every bill.`,
+        ask: `Please apply the ${money(value)} ${offer[2].toLowerCase()} discount to my account.`,
+        estimatedMonthlySaving: value,
+        estimatedOneTimeRefund: 0,
+        confidence: "medium",
+      });
+    }
+  }
 
-  // Price increases across bills.
-  if (bills.length > 1) {
+  // Price increases and new fees since the last bill.
+  if (previous) {
     for (const li of onLatest) {
       if (li.category === "government_tax" || li.category === "usage" || li.category === "discount") continue;
-      const earlier = lineItems.filter((x) => x.bill < latest && norm(x.description) === norm(li.description));
-      const before = earlier[earlier.length - 1];
+      const before = earlier(li)[0];
       if (before && li.amount - before.amount >= 0.25) {
         const diff = round(li.amount - before.amount);
         flags.push({
           type: "price_increase",
           lineItemIds: [before.id, li.id],
           title: `${li.description} went up ${money(diff)}`,
-          explanation: `It was ${money(before.amount)} on bill ${before.bill} and is ${money(li.amount)} now.`,
+          explanation: `It was ${money(before.amount)} on your last bill and is ${money(li.amount)} now.`,
           ask: `My ${li.description.toLowerCase()} went from ${money(before.amount)} to ${money(li.amount)}. Can you bring it back to the earlier price or find me a plan that costs the same?`,
           estimatedMonthlySaving: diff,
           estimatedOneTimeRefund: 0,
           confidence: "medium",
+        });
+      } else if (!before && li.category === "company_fee" && li.recurring && li.amount > 0 && !flags.some((f) => f.lineItemIds.includes(li.id))) {
+        flags.push({
+          type: "price_increase",
+          lineItemIds: [li.id],
+          title: `New ${li.description.toLowerCase()}`,
+          explanation: `This ${money(li.amount)} fee wasn't on your last bill. It's set by the provider, so it's a price increase even if it's named like a tax.`,
+          ask: `A new ${money(li.amount)} ${li.description.toLowerCase()} appeared on my bill. Can you remove it or give me a matching credit?`,
+          estimatedMonthlySaving: li.amount,
+          estimatedOneTimeRefund: 0,
+          confidence: "low",
         });
       }
     }
@@ -314,18 +460,33 @@ export function analyzeWithRules(bills: Bill[]): Analysis {
   }
 
   const taxes = onLatest.filter((l) => l.category === "government_tax").reduce((s, l) => s + l.amount, 0);
+  const taxLike = onLatest.filter((l) => isTaxLikeFee(l));
   const fees = onLatest.filter((l) => l.category === "company_fee").reduce((s, l) => s + l.amount, 0);
   const notes: string[] = [];
+  if (taxLike.length) {
+    notes.push(
+      taxLike.length === 1
+        ? `${taxLike[0].description} is a company fee, not a tax: the provider sets it, so it's really part of the price of your service.`
+        : `${taxLike.map((l) => l.description).join(", ")} are company fees, not taxes: the provider sets them, so they're really part of the price of your service.`,
+    );
+  } else if (fees > 0) {
+    notes.push(`Company fees are ${money(fees)}. They look like taxes but the provider sets them.`);
+  }
   if (taxes > 0) notes.push(`Taxes and government charges are ${money(taxes)}. These are set by law and can't be negotiated.`);
-  if (fees > 0) notes.push(`Company fees are ${money(fees)}. They look like taxes but the provider sets them.`);
 
-  return {
+  const analysis: Analysis = {
     serviceType,
     currency,
     providerLabel: detectProvider(bills[0]?.text ?? ""),
     billTotals,
+    chronology,
     lineItems,
     flags,
     notes,
   };
+  if (previous && !computeChanges(analysis)?.changes.length) {
+    notes.unshift("Nothing changed between these two bills apart from taxes.");
+  }
+  analysis.notes = notes.slice(0, 3);
+  return analysis;
 }

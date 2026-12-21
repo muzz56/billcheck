@@ -13,17 +13,17 @@ const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"], variabl
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: `${SITE_NAME}: find the fees you never agreed to`,
+    default: `${SITE_NAME}: see what changed on your phone or internet bill`,
     template: `%s · ${SITE_NAME}`,
   },
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
-  keywords: ["bill checker", "lower my bill", "hidden fees", "phone bill", "internet bill", "cable bill", "utility bill", "negotiate bill"],
+  keywords: ["phone bill went up", "internet bill increase", "compare phone bills", "hidden fees", "mobile bill checker", "internet bill", "cable bill", "negotiate bill"],
   alternates: { canonical: "/" },
   openGraph: {
     type: "website",
     siteName: SITE_NAME,
-    title: `${SITE_NAME}: find the fees you never agreed to`,
+    title: `${SITE_NAME}: see what changed on your phone or internet bill`,
     description: SITE_DESCRIPTION,
     url: "/",
     locale: "en_US",

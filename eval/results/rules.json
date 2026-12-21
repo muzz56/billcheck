@@ -1,27 +1,91 @@
 {
   "summary": {
     "engine": "rules",
-    "cases": 25,
+    "cases": 34,
     "errors": 0,
-    "bills": 29,
-    "extractionAccuracy": "86.2%",
+    "bills": 47,
+    "extractionAccuracy": "94.6%",
     "itemRecall": "100.0%",
     "itemPrecision": "100.0%",
-    "categoryAccuracy": "87.5%",
-    "recurringAccuracy": "96.7%",
-    "flagPrecision": "97.9%",
-    "flagRecall": "85.2%",
-    "confidentFlagPrecision": "97.5%",
-    "confidentFlagRecall": "72.2%",
+    "categoryAccuracy": "95.5%",
+    "recurringAccuracy": "98.7%",
+    "flagPrecision": "100.0%",
+    "flagRecall": "100.0%",
+    "confidentFlagPrecision": "100.0%",
+    "confidentFlagRecall": "83.6%",
+    "monthPairs": 13,
+    "changePrecision": "100.0%",
+    "changeRecall": "100.0%",
+    "noChangeControlsPassed": "2/2",
     "costPerBillUsd": 0,
     "avgLatencyMs": 1,
     "date": "2026-12-21"
   },
   "details": [
     {
+      "id": "mobile-two-months",
+      "engine": "rules",
+      "ms": 18,
+      "expectedItems": 8,
+      "predictedItems": 8,
+      "matchedItems": 8,
+      "categoryOk": 8,
+      "recurringOk": 8,
+      "fullOk": 8,
+      "flags": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 0
+      },
+      "confidentFlags": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 0
+      },
+      "missedFlags": [],
+      "extraFlags": [],
+      "changes": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "missed": [],
+        "extra": []
+      }
+    },
+    {
+      "id": "internet-compare",
+      "engine": "rules",
+      "ms": 1,
+      "expectedItems": 10,
+      "predictedItems": 10,
+      "matchedItems": 10,
+      "categoryOk": 10,
+      "recurringOk": 10,
+      "fullOk": 10,
+      "flags": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0
+      },
+      "confidentFlags": {
+        "tp": 5,
+        "fp": 0,
+        "fn": 1
+      },
+      "missedFlags": [],
+      "extraFlags": [],
+      "changes": {
+        "tp": 5,
+        "fp": 0,
+        "fn": 0,
+        "missed": [],
+        "extra": []
+      }
+    },
+    {
       "id": "mobile",
       "engine": "rules",
-      "ms": 17,
+      "ms": 1,
       "expectedItems": 10,
       "predictedItems": 10,
       "matchedItems": 10,
@@ -39,12 +103,13 @@
         "fn": 0
       },
       "missedFlags": [],
-      "extraFlags": []
+      "extraFlags": [],
+      "changes": null
     },
     {
       "id": "internet",
       "engine": "rules",
-      "ms": 1,
+      "ms": 0,
       "expectedItems": 8,
       "predictedItems": 8,
       "matchedItems": 8,
@@ -62,12 +127,13 @@
         "fn": 1
       },
       "missedFlags": [],
-      "extraFlags": []
+      "extraFlags": [],
+      "changes": null
     },
     {
       "id": "tv",
       "engine": "rules",
-      "ms": 0,
+      "ms": 1,
       "expectedItems": 9,
       "predictedItems": 9,
       "matchedItems": 9,
@@ -85,7 +151,8 @@
         "fn": 1
       },
       "missedFlags": [],
-      "extraFlags": []
+      "extraFlags": [],
+      "changes": null
     },
     {
       "id": "electricity",
@@ -108,35 +175,13 @@
         "fn": 0
       },
       "missedFlags": [],
-      "extraFlags": []
-    },
-    {
-      "id": "mobile-two-months",
-      "engine": "rules",
-      "ms": 0,
-      "expectedItems": 8,
-      "predictedItems": 8,
-      "matchedItems": 8,
-      "categoryOk": 8,
-      "recurringOk": 8,
-      "fullOk": 8,
-      "flags": {
-        "tp": 3,
-        "fp": 0,
-        "fn": 0
-      },
-      "confidentFlags": {
-        "tp": 3,
-        "fp": 0,
-        "fn": 0
-      },
-      "missedFlags": [],
-      "extraFlags": []
+      "extraFlags": [],
+      "changes": null
     },
     {
       "id": "gas-convenience-fee",
       "engine": "rules",
-      "ms": 1,
+      "ms": 0,
       "expectedItems": 5,
       "predictedItems": 5,
       "matchedItems": 5,
@@ -154,7 +199,8 @@
         "fn": 0
       },
       "missedFlags": [],
-      "extraFlags": []
+      "extraFlags": [],
+      "changes": null
     },
     {
       "id": "water-protection-plan",
@@ -177,10 +223,35 @@
         "fn": 0
       },
       "missedFlags": [],
-      "extraFlags": []
+      "extraFlags": [],
+      "changes": null
     },
     {
       "id": "bundle-internet-tv",
+      "engine": "rules",
+      "ms": 1,
+      "expectedItems": 7,
+      "predictedItems": 7,
+      "matchedItems": 7,
+      "categoryOk": 7,
+      "recurringOk": 7,
+      "fullOk": 7,
+      "flags": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 0
+      },
+      "confidentFlags": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 1
+      },
+      "missedFlags": [],
+      "extraFlags": [],
+      "changes": null
+    },
+    {
+      "id": "mobile-family-cad",
       "engine": "rules",
       "ms": 0,
       "expectedItems": 7,
@@ -192,42 +263,16 @@
       "flags": {
         "tp": 2,
         "fp": 0,
-        "fn": 1
+        "fn": 0
       },
       "confidentFlags": {
-        "tp": 1,
+        "tp": 2,
         "fp": 0,
-        "fn": 2
+        "fn": 0
       },
-      "missedFlags": [
-        "add_on:Sports Extra pack"
-      ],
-      "extraFlags": []
-    },
-    {
-      "id": "mobile-family-cad",
-      "engine": "rules",
-      "ms": 1,
-      "expectedItems": 7,
-      "predictedItems": 7,
-      "matchedItems": 7,
-      "categoryOk": 5,
-      "recurringOk": 7,
-      "fullOk": 5,
-      "flags": {
-        "tp": 1,
-        "fp": 0,
-        "fn": 1
-      },
-      "confidentFlags": {
-        "tp": 1,
-        "fp": 0,
-        "fn": 1
-      },
-      "missedFlags": [
-        "add_on:Caller ID & Voicemail Plus"
-      ],
-      "extraFlags": []
+      "missedFlags": [],
+      "extraFlags": [],
+      "changes": null
     },
     {
       "id": "electricity-clean",
@@ -250,7 +295,8 @@
         "fn": 0
       },
       "missedFlags": [],
-      "extraFlags": []
+      "extraFlags": [],
+      "changes": null
     },
     {
       "id": "mobile-clean",
@@ -273,12 +319,13 @@
         "fn": 0
       },
       "missedFlags": [],
-      "extraFlags": []
+      "extraFlags": [],
+      "changes": null
     },
     {
       "id": "internet-two-months",
       "engine": "rules",
-      "ms": 1,
+      "ms": 0,
       "expectedItems": 7,
       "predictedItems": 7,
       "matchedItems": 7,
@@ -296,12 +343,19 @@
         "fn": 0
       },
       "missedFlags": [],
-      "extraFlags": []
+      "extraFlags": [],
+      "changes": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "missed": [],
+        "extra": []
+      }
     },
     {
       "id": "tv-satellite-promo",
       "engine": "rules",
-      "ms": 0,
+      "ms": 1,
       "expectedItems": 6,
       "predictedItems": 6,
       "matchedItems": 6,
@@ -319,32 +373,32 @@
         "fn": 1
       },
       "missedFlags": [],
-      "extraFlags": []
+      "extraFlags": [],
+      "changes": null
     },
     {
       "id": "uk-broadband",
       "engine": "rules",
-      "ms": 0,
+      "ms": 1,
       "expectedItems": 5,
       "predictedItems": 5,
       "matchedItems": 5,
-      "categoryOk": 2,
+      "categoryOk": 3,
       "recurringOk": 4,
-      "fullOk": 2,
+      "fullOk": 3,
       "flags": {
         "tp": 2,
-        "fp": 1,
+        "fp": 0,
         "fn": 0
       },
       "confidentFlags": {
         "tp": 2,
-        "fp": 1,
+        "fp": 0,
         "fn": 0
       },
       "missedFlags": [],
-      "extraFlags": [
-        "equipment_rental:Line rental"
-      ]
+      "extraFlags": [],
+      "changes": null
     },
     {
       "id": "mobile-sim-fee",
@@ -353,24 +407,22 @@
       "expectedItems": 5,
       "predictedItems": 5,
       "matchedItems": 5,
-      "categoryOk": 2,
-      "recurringOk": 4,
-      "fullOk": 2,
+      "categoryOk": 4,
+      "recurringOk": 5,
+      "fullOk": 4,
       "flags": {
-        "tp": 0,
+        "tp": 2,
         "fp": 0,
-        "fn": 2
+        "fn": 0
       },
       "confidentFlags": {
-        "tp": 0,
+        "tp": 1,
         "fp": 0,
-        "fn": 2
+        "fn": 1
       },
-      "missedFlags": [
-        "add_on:Visual Voicemail",
-        "one_time_charge:SIM replacement fee"
-      ],
-      "extraFlags": []
+      "missedFlags": [],
+      "extraFlags": [],
+      "changes": null
     },
     {
       "id": "internet-first-bill",
@@ -393,7 +445,8 @@
         "fn": 2
       },
       "missedFlags": [],
-      "extraFlags": []
+      "extraFlags": [],
+      "changes": null
     },
     {
       "id": "electricity-late-cad",
@@ -416,7 +469,8 @@
         "fn": 0
       },
       "missedFlags": [],
-      "extraFlags": []
+      "extraFlags": [],
+      "changes": null
     },
     {
       "id": "tv-two-months-fee-up",
@@ -439,37 +493,43 @@
         "fn": 1
       },
       "missedFlags": [],
-      "extraFlags": []
+      "extraFlags": [],
+      "changes": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "missed": [],
+        "extra": []
+      }
     },
     {
       "id": "mobile-byop-credit",
       "engine": "rules",
-      "ms": 0,
+      "ms": 1,
       "expectedItems": 5,
       "predictedItems": 5,
       "matchedItems": 5,
-      "categoryOk": 3,
-      "recurringOk": 4,
-      "fullOk": 3,
+      "categoryOk": 4,
+      "recurringOk": 5,
+      "fullOk": 4,
       "flags": {
-        "tp": 1,
+        "tp": 2,
         "fp": 0,
-        "fn": 1
+        "fn": 0
       },
       "confidentFlags": {
-        "tp": 1,
+        "tp": 2,
         "fp": 0,
-        "fn": 1
+        "fn": 0
       },
-      "missedFlags": [
-        "add_on:Long distance package"
-      ],
-      "extraFlags": []
+      "missedFlags": [],
+      "extraFlags": [],
+      "changes": null
     },
     {
       "id": "gas-two-months",
       "engine": "rules",
-      "ms": 1,
+      "ms": 0,
       "expectedItems": 6,
       "predictedItems": 6,
       "matchedItems": 6,
@@ -487,12 +547,19 @@
         "fn": 0
       },
       "missedFlags": [],
-      "extraFlags": []
+      "extraFlags": [],
+      "changes": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "missed": [],
+        "extra": []
+      }
     },
     {
       "id": "internet-clean-own-modem",
       "engine": "rules",
-      "ms": 0,
+      "ms": 1,
       "expectedItems": 3,
       "predictedItems": 3,
       "matchedItems": 3,
@@ -510,7 +577,8 @@
         "fn": 0
       },
       "missedFlags": [],
-      "extraFlags": []
+      "extraFlags": [],
+      "changes": null
     },
     {
       "id": "mobile-protection-heavy",
@@ -533,7 +601,8 @@
         "fn": 0
       },
       "missedFlags": [],
-      "extraFlags": []
+      "extraFlags": [],
+      "changes": null
     },
     {
       "id": "water-late-paper",
@@ -556,39 +625,37 @@
         "fn": 0
       },
       "missedFlags": [],
-      "extraFlags": []
+      "extraFlags": [],
+      "changes": null
     },
     {
       "id": "bundle-triple-play",
       "engine": "rules",
-      "ms": 1,
+      "ms": 0,
       "expectedItems": 8,
       "predictedItems": 8,
       "matchedItems": 8,
-      "categoryOk": 5,
+      "categoryOk": 8,
       "recurringOk": 8,
-      "fullOk": 5,
+      "fullOk": 8,
       "flags": {
-        "tp": 1,
+        "tp": 4,
         "fp": 0,
-        "fn": 3
+        "fn": 0
       },
       "confidentFlags": {
-        "tp": 1,
+        "tp": 3,
         "fp": 0,
-        "fn": 3
+        "fn": 1
       },
-      "missedFlags": [
-        "add_on:Home phone voicemail",
-        "equipment_rental:Receivers (2)",
-        "add_on:Cinema+ channels"
-      ],
-      "extraFlags": []
+      "missedFlags": [],
+      "extraFlags": [],
+      "changes": null
     },
     {
       "id": "mobile-price-notice",
       "engine": "rules",
-      "ms": 0,
+      "ms": 1,
       "expectedItems": 4,
       "predictedItems": 4,
       "matchedItems": 4,
@@ -606,7 +673,248 @@
         "fn": 0
       },
       "missedFlags": [],
-      "extraFlags": []
+      "extraFlags": [],
+      "changes": null
+    },
+    {
+      "id": "pair-mobile-loyalty-ended",
+      "engine": "rules",
+      "ms": 0,
+      "expectedItems": 7,
+      "predictedItems": 7,
+      "matchedItems": 7,
+      "categoryOk": 7,
+      "recurringOk": 7,
+      "fullOk": 7,
+      "flags": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0
+      },
+      "confidentFlags": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0
+      },
+      "missedFlags": [],
+      "extraFlags": [],
+      "changes": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "missed": [],
+        "extra": []
+      }
+    },
+    {
+      "id": "pair-mobile-new-addons",
+      "engine": "rules",
+      "ms": 0,
+      "expectedItems": 7,
+      "predictedItems": 7,
+      "matchedItems": 7,
+      "categoryOk": 7,
+      "recurringOk": 7,
+      "fullOk": 7,
+      "flags": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      },
+      "confidentFlags": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      },
+      "missedFlags": [],
+      "extraFlags": [],
+      "changes": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 0,
+        "missed": [],
+        "extra": []
+      }
+    },
+    {
+      "id": "pair-internet-autopay-dropped",
+      "engine": "rules",
+      "ms": 0,
+      "expectedItems": 6,
+      "predictedItems": 6,
+      "matchedItems": 6,
+      "categoryOk": 6,
+      "recurringOk": 6,
+      "fullOk": 6,
+      "flags": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      },
+      "confidentFlags": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      },
+      "missedFlags": [],
+      "extraFlags": [],
+      "changes": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "missed": [],
+        "extra": []
+      }
+    },
+    {
+      "id": "pair-mobile-device-paid-off",
+      "engine": "rules",
+      "ms": 0,
+      "expectedItems": 10,
+      "predictedItems": 10,
+      "matchedItems": 10,
+      "categoryOk": 10,
+      "recurringOk": 10,
+      "fullOk": 10,
+      "flags": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      },
+      "confidentFlags": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      },
+      "missedFlags": [],
+      "extraFlags": [],
+      "changes": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "missed": [],
+        "extra": []
+      }
+    },
+    {
+      "id": "pair-tv-new-sports-fee",
+      "engine": "rules",
+      "ms": 0,
+      "expectedItems": 9,
+      "predictedItems": 9,
+      "matchedItems": 9,
+      "categoryOk": 9,
+      "recurringOk": 9,
+      "fullOk": 9,
+      "flags": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 0
+      },
+      "confidentFlags": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 2
+      },
+      "missedFlags": [],
+      "extraFlags": [],
+      "changes": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "missed": [],
+        "extra": []
+      }
+    },
+    {
+      "id": "pair-mobile-overage",
+      "engine": "rules",
+      "ms": 0,
+      "expectedItems": 7,
+      "predictedItems": 7,
+      "matchedItems": 7,
+      "categoryOk": 7,
+      "recurringOk": 7,
+      "fullOk": 7,
+      "flags": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0
+      },
+      "confidentFlags": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0
+      },
+      "missedFlags": [],
+      "extraFlags": [],
+      "changes": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "missed": [],
+        "extra": []
+      }
+    },
+    {
+      "id": "pair-internet-plan-change",
+      "engine": "rules",
+      "ms": 0,
+      "expectedItems": 7,
+      "predictedItems": 7,
+      "matchedItems": 7,
+      "categoryOk": 7,
+      "recurringOk": 7,
+      "fullOk": 7,
+      "flags": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      },
+      "confidentFlags": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      },
+      "missedFlags": [],
+      "extraFlags": [],
+      "changes": {
+        "tp": 2,
+        "fp": 0,
+        "fn": 0,
+        "missed": [],
+        "extra": []
+      }
+    },
+    {
+      "id": "pair-mobile-no-change",
+      "engine": "rules",
+      "ms": 0,
+      "expectedItems": 8,
+      "predictedItems": 8,
+      "matchedItems": 8,
+      "categoryOk": 8,
+      "recurringOk": 8,
+      "fullOk": 8,
+      "flags": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "confidentFlags": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0
+      },
+      "missedFlags": [],
+      "extraFlags": [],
+      "changes": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "missed": [],
+        "extra": []
+      }
     }
   ]
 }

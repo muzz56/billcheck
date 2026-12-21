@@ -8,7 +8,8 @@
  *   --endpoint URL    posts to a deployed /api/analyze instead (uses its key)
  */
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
-import { renderBill } from "../lib/core/billText";
+import { billTotal, renderBill, type BillSpec } from "../lib/core/billText";
+import { computeChanges, lineKey, type Change } from "../lib/core/changes";
 import { redact } from "../lib/core/redact";
 import { analyzeWithRules } from "../lib/core/rules";
 import type { Analysis, AnalyzeResponse, FlagType } from "../lib/core/schema";
@@ -121,12 +122,57 @@ function score(expected: ExpectedItem[], a: Analysis) {
   };
 }
 
+/** Ground truth for "what changed": the app's diff run on the specs themselves. */
+function expectedChanges(specs: BillSpec[]): Change[] {
+  if (specs.length < 2) return [];
+  const lineItems = specs.flatMap((b, bi) =>
+    b.items.map((it, ii) => ({
+      id: `e${bi + 1}:${ii}`,
+      key: it.k ?? lineKey(it.d),
+      bill: bi + 1,
+      description: it.d,
+      amount: it.a,
+      category: it.c,
+      recurring: it.r,
+    })),
+  );
+  const flags = lineItems
+    .filter((li) => specs[li.bill - 1].items[Number(li.id.split(":")[1])].flag === "promo_ending")
+    .map((li) => ({ type: "promo_ending" as const, lineItemIds: [li.id], title: "", explanation: "", ask: "", estimatedMonthlySaving: 0, estimatedOneTimeRefund: 0, confidence: "medium" as const }));
+  const chronology = specs.map((_, i) => i + 1).sort((x, y) => specs[x - 1].issueDate.localeCompare(specs[y - 1].issueDate));
+  return computeChanges({ lineItems, flags, chronology, billTotals: specs.map(billTotal) })?.changes ?? [];
+}
+
+const near = (x: number | null, y: number | null) => (x === null || y === null ? x === y : Math.abs(x - y) < 0.011);
+const sameChange = (p: Change, e: Change) => p.kind === e.kind && near(p.before, e.before) && near(p.after, e.after);
+
+function scoreChanges(expected: Change[], predicted: Change[]) {
+  const used = new Set<number>();
+  let tp = 0;
+  for (const p of predicted) {
+    const i = expected.findIndex((e, j) => !used.has(j) && sameChange(p, e));
+    if (i >= 0) {
+      used.add(i);
+      tp++;
+    }
+  }
+  return {
+    tp,
+    fp: predicted.length - tp,
+    fn: expected.length - tp,
+    missed: expected.filter((_, j) => !used.has(j)).map((e) => `${e.kind}:${e.description}`),
+    extra: predicted.filter((p) => !expected.some((e) => sameChange(p, e))).map((p) => `${p.kind}:${p.description}`),
+  };
+}
+
 const pct = (n: number, d: number) => (d === 0 ? "n/a" : `${((100 * n) / d).toFixed(1)}%`);
 
 async function main() {
   const cases = EVAL_CASES.filter((c) => !only || only.includes(c.id));
   console.log(`BillCheck eval · engine: ${engine} · ${cases.length} cases\n`);
   const rows: ReturnType<typeof score>[] = [];
+  const changeRows: ReturnType<typeof scoreChanges>[] = [];
+  const controls: boolean[] = [];
   const details: unknown[] = [];
   let cost = 0;
   let billCount = 0;
@@ -164,12 +210,23 @@ async function main() {
     if (res.usage) cost += res.usage.costUsd;
     const s = score(expected, res.analysis);
     rows.push(s);
-    details.push({ id: c.id, engine: res.engine, ms, usage: res.usage, ...s });
+    const truth = c.bills.length > 1 ? expectedChanges(c.bills) : null;
+    const ch = truth ? scoreChanges(truth, computeChanges(res.analysis)?.changes ?? []) : null;
+    if (ch && truth) {
+      changeRows.push(ch);
+      if (truth.length === 0) controls.push(ch.fp === 0);
+    }
+    details.push({ id: c.id, engine: res.engine, ms, usage: res.usage, ...s, changes: ch });
     console.log(
       `  ${s.matchedItems === s.expectedItems && s.flags.fp === 0 && s.flags.fn === 0 ? "✓" : "·"} ${c.id.padEnd(26)} items ${s.matchedItems}/${s.expectedItems}  flags tp ${s.flags.tp} fp ${s.flags.fp} fn ${s.flags.fn}  ${ms} ms${res.usage ? `  $${res.usage.costUsd.toFixed(4)}` : ""}`,
     );
     for (const m of s.missedFlags) console.log(`      missed ${m}`);
     for (const x of s.extraFlags) console.log(`      extra  ${x}`);
+    if (ch) {
+      console.log(`      changes tp ${ch.tp} fp ${ch.fp} fn ${ch.fn}`);
+      for (const m of ch.missed) console.log(`      missed change ${m}`);
+      for (const x of ch.extra) console.log(`      extra change  ${x}`);
+    }
   }
 
   const sum = (f: (r: ReturnType<typeof score>) => number) => rows.reduce((n, r) => n + f(r), 0);
@@ -182,6 +239,9 @@ async function main() {
   const ctp = sum((r) => r.confidentFlags.tp);
   const cfp = sum((r) => r.confidentFlags.fp);
   const cfn = sum((r) => r.confidentFlags.fn);
+  const chTp = changeRows.reduce((n, r) => n + r.tp, 0);
+  const chFp = changeRows.reduce((n, r) => n + r.fp, 0);
+  const chFn = changeRows.reduce((n, r) => n + r.fn, 0);
   const summary = {
     engine: [...engines.keys()].join("+") || engine,
     cases: rows.length,
@@ -196,6 +256,10 @@ async function main() {
     flagRecall: pct(tp, tp + fn),
     confidentFlagPrecision: pct(ctp, ctp + cfp),
     confidentFlagRecall: pct(ctp, ctp + cfn),
+    monthPairs: changeRows.length,
+    changePrecision: pct(chTp, chTp + chFp),
+    changeRecall: pct(chTp, chTp + chFn),
+    noChangeControlsPassed: `${controls.filter(Boolean).length}/${controls.length}`,
     costPerBillUsd: billCount ? Number((cost / billCount).toFixed(4)) : 0,
     avgLatencyMs: rows.length ? Math.round(latencyMs / rows.length) : 0,
     date: new Date().toISOString().slice(0, 10),
@@ -213,13 +277,13 @@ function writeResultsTable() {
   const dir = "eval/results";
   const files = ["rules.json", "claude-claude-opus-5-5.json", "endpoint.json"].filter((f) => existsSync(`${dir}/${f}`));
   const lines = [
-    "| Engine | Bills | Extraction accuracy | Item recall | Item precision | Flag precision | Flag recall | Cost per bill | Avg latency |",
-    "|---|---|---|---|---|---|---|---|---|",
+    "| Engine | Cases (pairs) | Bills | Extraction accuracy | Item recall | Flag precision | Flag recall | What changed: precision | What changed: recall | Cost per bill | Avg latency |",
+    "|---|---|---|---|---|---|---|---|---|---|---|",
   ];
   for (const f of files) {
     const { summary: s } = JSON.parse(readFileSync(`${dir}/${f}`, "utf8"));
     lines.push(
-      `| ${s.engine} | ${s.bills} | ${s.extractionAccuracy} | ${s.itemRecall} | ${s.itemPrecision} | ${s.flagPrecision} | ${s.flagRecall} | $${s.costPerBillUsd.toFixed(4)} | ${(s.avgLatencyMs / 1000).toFixed(1)} s |`,
+      `| ${s.engine} | ${s.cases} (${s.monthPairs ?? 0}) | ${s.bills} | ${s.extractionAccuracy} | ${s.itemRecall} | ${s.flagPrecision} | ${s.flagRecall} | ${s.changePrecision ?? "n/a"} | ${s.changeRecall ?? "n/a"} | $${s.costPerBillUsd.toFixed(4)} | ${(s.avgLatencyMs / 1000).toFixed(1)} s |`,
     );
   }
   writeFileSync(`${dir}/RESULTS.md`, lines.join("\n") + "\n");

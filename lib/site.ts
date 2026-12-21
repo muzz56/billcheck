@@ -1,6 +1,6 @@
 export const SITE_NAME = "BillCheck";
 export const SITE_DESCRIPTION =
-  "Free bill checker for phone, internet, TV and utility bills. Finds avoidable fees, expiring promos and add-ons, then writes the call script to get them removed. Your details are redacted on your device.";
+  "Free, private bill checker for phone, internet and TV bills. Compare this month with last month to see every new charge, price increase and ended promo, then get a call script to have them removed. Your details are redacted on your device.";
 export const REPO_URL = "https://github.com/muzz56/billcheck";
 
 export const SITE_URL =

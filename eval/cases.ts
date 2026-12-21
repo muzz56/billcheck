@@ -1,5 +1,6 @@
 /**
- * The eval set: 25 fictional bills (5 are the in-app samples). Expected line
+ * The eval set: 34 fictional cases (6 are the in-app samples), 13 of them
+ * month-over-month pairs. Expected line
  * items and flags come straight from each spec, so labels can't drift from
  * the rendered text. Every provider, person and number is invented.
  */
@@ -355,7 +356,169 @@ const EXTRA: EvalCase[] = [
   },
 ];
 
+/** Month-over-month pairs: what changed between last bill and this one. */
+const PAIRS: EvalCase[] = [
+  {
+    id: "pair-mobile-loyalty-ended",
+    title: "Phone, 2 months: loyalty credit ended",
+    bills: [
+      bill("Pinecrest Wireless", "PO Box 211, Portland, OR 97207", "mobile", "USD",
+        cust("Gabriela Montoya", "908 Larch Street", "Salem, OR 97301", "7701 5520 3318", { phone: "503-555-0161" }), OCT, 0, [
+          { d: "Unlimited Basic plan", a: 55, c: "plan", r: true, s: "Plan" },
+          { d: "Loyalty credit", a: -10, c: "discount", r: true, s: "Credits", flag: "promo_ending" },
+          { d: "Regulatory cost recovery fee", a: 2.49, c: "company_fee", r: true, s: "Fees" },
+          { d: "State sales tax", a: 3.4, c: "government_tax", r: true, s: "Taxes" },
+        ], undefined, 50.89),
+      bill("Pinecrest Wireless", "PO Box 211, Portland, OR 97207", "mobile", "USD",
+        cust("Gabriela Montoya", "908 Larch Street", "Salem, OR 97301", "7701 5520 3318", { phone: "503-555-0161" }), NOV, 0, [
+          { d: "Unlimited Basic plan", a: 55, c: "plan", r: true, s: "Plan" },
+          { d: "Regulatory cost recovery fee", a: 2.49, c: "company_fee", r: true, s: "Fees" },
+          { d: "State sales tax", a: 4.08, c: "government_tax", r: true, s: "Taxes" },
+        ], undefined, 50.89),
+    ],
+  },
+  {
+    id: "pair-mobile-new-addons",
+    title: "Phone, 2 months: two add-ons and a SIM fee appeared",
+    bills: [
+      bill("Halcyon Mobile", "400 Granville Street, Vancouver, BC V6C 1T2", "mobile", "CAD",
+        cust("Arjun Mehta", "2210 Kingsway", "Vancouver, BC V5N 2T7", "HM-55102-884", { phone: "604-555-0177" }), OCT, 1, [
+          { d: "Talk & Text 25GB plan", a: 45, c: "plan", r: true, s: "Plan" },
+          { d: "HST 13%", a: 5.85, c: "government_tax", r: true, s: "Taxes" },
+        ], undefined, 50.85),
+      bill("Halcyon Mobile", "400 Granville Street, Vancouver, BC V6C 1T2", "mobile", "CAD",
+        cust("Arjun Mehta", "2210 Kingsway", "Vancouver, BC V5N 2T7", "HM-55102-884", { phone: "604-555-0177" }), NOV, 1, [
+          { d: "Talk & Text 25GB plan", a: 45, c: "plan", r: true, s: "Plan" },
+          { d: "Cloud backup 200 GB", a: 3, c: "add_on", r: true, s: "Add-ons", flag: "add_on" },
+          { d: "International calling pack", a: 10, c: "add_on", r: true, s: "Add-ons", flag: "add_on" },
+          { d: "SIM replacement fee", a: 15, c: "one_time", r: false, s: "One-time charges" },
+          { d: "HST 13%", a: 9.49, c: "government_tax", r: true, s: "Taxes" },
+        ], undefined, 50.85),
+    ],
+  },
+  {
+    id: "pair-internet-autopay-dropped",
+    title: "Internet, 2 months: autopay discount dropped, paper fee added",
+    bills: [
+      bill("Quillon Fiber", "1800 Commerce Street, Dallas, TX 75201", "internet", "USD",
+        cust("Keisha Brantley", "4416 Live Oak Street", "Dallas, TX 75204", "QF-2093-7741", { email: "k.brantley@example.com" }), OCT, 2, [
+          { d: "Fiber 1 Gig", a: 75, c: "plan", r: true, s: "Internet" },
+          { d: "Autopay & paperless discount", a: -10, c: "discount", r: true, s: "Credits", flag: "missing_discount" },
+          { d: "Sales tax", a: 3.58, c: "government_tax", r: true, s: "Taxes" },
+        ], undefined, 68.58),
+      bill("Quillon Fiber", "1800 Commerce Street, Dallas, TX 75201", "internet", "USD",
+        cust("Keisha Brantley", "4416 Live Oak Street", "Dallas, TX 75204", "QF-2093-7741", { email: "k.brantley@example.com" }), NOV, 2, [
+          { d: "Fiber 1 Gig", a: 75, c: "plan", r: true, s: "Internet" },
+          { d: "Paper bill fee", a: 2.99, c: "company_fee", r: true, s: "Fees", flag: "avoidable_fee" },
+          { d: "Sales tax", a: 4.29, c: "government_tax", r: true, s: "Taxes" },
+        ], undefined, 68.58),
+    ],
+  },
+  {
+    id: "pair-mobile-device-paid-off",
+    title: "Phone, 2 months: device paid off but still charged",
+    bills: [
+      bill("Larkspur Mobile", "PO Box 9020, Raleigh, NC 27605", "mobile", "USD",
+        cust("Thomas Nakagawa", "312 Glenwood Avenue", "Raleigh, NC 27603", "LM 4410 2287 9013", { phone: "919-555-0148" }), OCT, 0, [
+          { d: "Everyday Unlimited plan", a: 60, c: "plan", r: true, s: "Plan" },
+          { d: "Device payment - Novaphone 12 (24 of 24)", a: 37.5, c: "equipment", r: true, s: "Devices" },
+          { d: "Device protection", a: 15, c: "add_on", r: true, s: "Add-ons" },
+          { d: "Administrative fee", a: 3.5, c: "company_fee", r: true, s: "Fees" },
+          { d: "State sales tax", a: 4.2, c: "government_tax", r: true, s: "Taxes" },
+        ], undefined, 120.2),
+      bill("Larkspur Mobile", "PO Box 9020, Raleigh, NC 27605", "mobile", "USD",
+        cust("Thomas Nakagawa", "312 Glenwood Avenue", "Raleigh, NC 27603", "LM 4410 2287 9013", { phone: "919-555-0148" }), NOV, 0, [
+          { d: "Everyday Unlimited plan", a: 60, c: "plan", r: true, s: "Plan" },
+          { d: "Device payment - Novaphone 12 (25 of 24)", a: 37.5, c: "equipment", r: true, s: "Devices", flag: "device_payment" },
+          { d: "Device protection", a: 15, c: "add_on", r: true, s: "Add-ons", flag: "add_on" },
+          { d: "Administrative fee", a: 3.5, c: "company_fee", r: true, s: "Fees" },
+          { d: "State sales tax", a: 4.2, c: "government_tax", r: true, s: "Taxes" },
+        ], undefined, 120.2),
+    ],
+  },
+  {
+    id: "pair-tv-new-sports-fee",
+    title: "TV, 2 months: broadcast fee up and a new regional sports fee",
+    bills: [
+      bill("Tidewater TV", "55 Harbor Drive, Norfolk, VA 23510", "tv", "USD",
+        cust("Rosalind Okeke", "1207 Colonial Avenue", "Norfolk, VA 23517", "TW-881-20456"), OCT, 1, [
+          { d: "Choice TV package", a: 79.99, c: "plan", r: true, s: "TV service" },
+          { d: "Broadcast TV fee", a: 19.99, c: "company_fee", r: true, s: "Fees" },
+          { d: "HD receiver rental", a: 10, c: "equipment", r: true, s: "Equipment" },
+          { d: "Sales tax", a: 3.1, c: "government_tax", r: true, s: "Taxes" },
+        ], undefined, 113.08),
+      bill("Tidewater TV", "55 Harbor Drive, Norfolk, VA 23510", "tv", "USD",
+        cust("Rosalind Okeke", "1207 Colonial Avenue", "Norfolk, VA 23517", "TW-881-20456"), NOV, 1, [
+          { d: "Choice TV package", a: 79.99, c: "plan", r: true, s: "TV service" },
+          { d: "Broadcast TV fee", a: 21.99, c: "company_fee", r: true, s: "Fees", flag: "price_increase" },
+          { d: "Regional sports fee", a: 11.49, c: "company_fee", r: true, s: "Fees", flag: "price_increase" },
+          { d: "HD receiver rental", a: 10, c: "equipment", r: true, s: "Equipment", flag: "equipment_rental" },
+          { d: "Sales tax", a: 3.1, c: "government_tax", r: true, s: "Taxes" },
+        ], undefined, 113.08),
+    ],
+  },
+  {
+    id: "pair-mobile-overage",
+    title: "Phone, 2 months: data overage on a small plan",
+    bills: [
+      bill("Pinecrest Wireless", "PO Box 211, Portland, OR 97207", "mobile", "USD",
+        cust("Wen-Li Huang", "77 Division Street", "Eugene, OR 97401", "7701 6631 0045", { phone: "541-555-0102" }), OCT, 3, [
+          { d: "Basic 5GB plan", a: 30, c: "plan", r: true, s: "Plan" },
+          { d: "Network access fee", a: 1.99, c: "company_fee", r: true, s: "Fees" },
+          { d: "State sales tax", a: 2.1, c: "government_tax", r: true, s: "Taxes" },
+        ], undefined, 34.09),
+      bill("Pinecrest Wireless", "PO Box 211, Portland, OR 97207", "mobile", "USD",
+        cust("Wen-Li Huang", "77 Division Street", "Eugene, OR 97401", "7701 6631 0045", { phone: "541-555-0102" }), NOV, 3, [
+          { d: "Basic 5GB plan", a: 30, c: "plan", r: true, s: "Plan" },
+          { d: "Network access fee", a: 1.99, c: "company_fee", r: true, s: "Fees" },
+          { d: "Data overage 4 GB", a: 40, c: "usage", r: false, s: "Usage", flag: "usage_charge" },
+          { d: "State sales tax", a: 2.1, c: "government_tax", r: true, s: "Taxes" },
+        ], undefined, 34.09),
+    ],
+  },
+  {
+    id: "pair-internet-plan-change",
+    title: "Internet, 2 months: plan changed and an extender added",
+    bills: [
+      bill("Brindle Broadband", "2000 Portage Avenue, Winnipeg, MB R3J 0K1", "internet", "CAD",
+        cust("Chloé Tremblay", "45 Wellington Crescent", "Winnipeg, MB R3M 0A1", "BB-6620-1193"), OCT, 0, [
+          { d: "Internet 300", a: 65, c: "plan", r: true, s: "Internet" },
+          { d: "Modem rental", a: 8, c: "equipment", r: true, s: "Equipment" },
+          { d: "GST 5%", a: 3.65, c: "government_tax", r: true, s: "Taxes" },
+        ], undefined, 76.65),
+      bill("Brindle Broadband", "2000 Portage Avenue, Winnipeg, MB R3J 0K1", "internet", "CAD",
+        cust("Chloé Tremblay", "45 Wellington Crescent", "Winnipeg, MB R3M 0A1", "BB-6620-1193"), NOV, 0, [
+          { d: "Internet 1 Gig", a: 95, c: "plan", r: true, s: "Internet" },
+          { d: "Modem rental", a: 8, c: "equipment", r: true, s: "Equipment", flag: "equipment_rental" },
+          { d: "Wi-Fi extender rental", a: 7, c: "equipment", r: true, s: "Equipment", flag: "equipment_rental" },
+          { d: "GST 5%", a: 5.5, c: "government_tax", r: true, s: "Taxes" },
+        ], ["Your plan changed to Internet 1 Gig on Nov 2."], 76.65),
+    ],
+  },
+  {
+    id: "pair-mobile-no-change",
+    title: "Phone, 2 months: nothing changed (control)",
+    bills: [
+      bill("Halcyon Mobile", "PO Box 4400, Denver, CO 80201", "mobile", "USD",
+        cust("Marisol Etxeberria", "1630 Pearl Street", "Boulder, CO 80302", "HM 7720 0193 5584", { phone: "720-555-0124" }), OCT, 2, [
+          { d: "Unlimited Plus plan", a: 70, c: "plan", r: true, s: "Plan" },
+          { d: "Autopay discount", a: -5, c: "discount", r: true, s: "Credits" },
+          { d: "Line access fee", a: 10, c: "company_fee", r: true, s: "Fees" },
+          { d: "State sales tax", a: 4.5, c: "government_tax", r: true, s: "Taxes" },
+        ], undefined, 79.5),
+      bill("Halcyon Mobile", "PO Box 4400, Denver, CO 80201", "mobile", "USD",
+        cust("Marisol Etxeberria", "1630 Pearl Street", "Boulder, CO 80302", "HM 7720 0193 5584", { phone: "720-555-0124" }), NOV, 2, [
+          { d: "Unlimited Plus plan", a: 70, c: "plan", r: true, s: "Plan" },
+          { d: "Autopay discount", a: -5, c: "discount", r: true, s: "Credits" },
+          { d: "Line access fee", a: 10, c: "company_fee", r: true, s: "Fees" },
+          { d: "State sales tax", a: 4.5, c: "government_tax", r: true, s: "Taxes" },
+        ], undefined, 79.5),
+    ],
+  },
+];
+
 export const EVAL_CASES: EvalCase[] = [
   ...SAMPLE_CASES.map((c) => ({ id: c.id, title: c.title, bills: c.bills })),
   ...EXTRA,
+  ...PAIRS,
 ];
