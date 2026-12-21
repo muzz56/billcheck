@@ -36,6 +36,11 @@ export default function Privacy() {
             sends it to an AI model (Claude, by Anthropic) to sort the charges. The result comes back to your browser.
           </li>
           <li>
+            Works offline with on-device rules; uses Claude for deeper analysis when online. When you&rsquo;re offline,
+            or our server can&rsquo;t be reached, the check runs entirely in your browser with built-in rules and nothing
+            is sent at all.
+          </li>
+          <li>
             We don&rsquo;t store your bill or the result. There&rsquo;s no database, and the server doesn&rsquo;t log the
             text of bills. Anthropic processes the text to produce the result under its commercial terms, which
             don&rsquo;t allow training on API data. It may keep API data for a limited period for safety and abuse
@@ -55,7 +60,12 @@ export default function Privacy() {
           <li>
             Your light or dark theme choice, saved in your browser&rsquo;s local storage. It never leaves your device.
           </li>
-          <li>The OCR language file, cached by your browser after the first photo so the next one is faster.</li>
+          <li>
+            The app itself, so it opens without internet: pages, code, fonts, sample bills and the files that read PDFs
+            and photos (about 10 MB) are kept in your browser&rsquo;s cache by a service worker. Your bills and results
+            are never cached, and requests to our analysis server always go straight to the network. Clearing site
+            data in your browser removes all of it.
+          </li>
           <li>
             To stop abuse, the server counts requests per visitor for a few minutes using a one-way hash of your IP
             address, kept only in memory. Our host (Vercel) keeps standard request logs (time, page, IP address) for a

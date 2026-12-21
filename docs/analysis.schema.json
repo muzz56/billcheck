@@ -1,0 +1,191 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BillCheck Analysis",
+  "description": "What /api/analyze returns in `analysis`, and what analyzeWithRules returns. Source of truth: lib/core/schema.ts.",
+  "type": "object",
+  "properties": {
+    "serviceType": {
+      "type": "string",
+      "enum": [
+        "mobile",
+        "internet",
+        "tv",
+        "electricity",
+        "gas",
+        "water",
+        "bundle",
+        "other"
+      ]
+    },
+    "currency": {
+      "type": "string",
+      "description": "ISO currency code, e.g. USD, CAD, EUR."
+    },
+    "providerLabel": {
+      "type": "string",
+      "description": "Provider name as printed on the bill, or 'your provider' if unclear."
+    },
+    "billTotals": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "description": "Total current charges for each bill, in the order given."
+    },
+    "chronology": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+      },
+      "description": "Bill numbers ordered oldest to newest by statement date, e.g. [2, 1] if bill 2 is older. [1] for one bill."
+    },
+    "lineItems": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Short id like li1, li2. Unique across all bills."
+          },
+          "key": {
+            "type": "string",
+            "description": "Stable kebab-case name for this charge that is identical on every bill where the same charge appears, even if the amount or wording changes slightly, e.g. 'plan', 'line-2-plan', 'device-protection', 'modem-rental', 'loyalty-credit', 'sales-tax'."
+          },
+          "bill": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "1-based index of the bill this charge appears on, in the order given."
+          },
+          "description": {
+            "type": "string",
+            "description": "The charge name as printed, without amounts."
+          },
+          "amount": {
+            "type": "number",
+            "description": "Amount in the bill's currency. Credits and discounts are negative."
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "plan",
+              "equipment",
+              "add_on",
+              "company_fee",
+              "government_tax",
+              "discount",
+              "usage",
+              "one_time",
+              "late_fee",
+              "other"
+            ]
+          },
+          "recurring": {
+            "type": "boolean",
+            "description": "True if it repeats every bill (plan, rental, monthly fee). False for one-time or usage."
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "bill",
+          "description",
+          "amount",
+          "category",
+          "recurring"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "flags": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "avoidable_fee",
+              "promo_ending",
+              "price_increase",
+              "add_on",
+              "equipment_rental",
+              "late_fee",
+              "one_time_charge",
+              "device_payment",
+              "missing_discount",
+              "usage_charge"
+            ]
+          },
+          "lineItemIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Line items this flag is about."
+          },
+          "title": {
+            "type": "string",
+            "description": "Plain title, under 60 characters."
+          },
+          "explanation": {
+            "type": "string",
+            "description": "One or two sentences: why this charge is worth questioning, in plain words."
+          },
+          "ask": {
+            "type": "string",
+            "description": "One sentence the customer can say to the provider, e.g. 'Please remove the $4.99 paper bill fee and switch me to e-billing.'"
+          },
+          "estimatedMonthlySaving": {
+            "type": "number",
+            "description": "Realistic recurring monthly saving if the provider agrees. 0 for one-time charges or if unknown."
+          },
+          "estimatedOneTimeRefund": {
+            "type": "number",
+            "description": "Refund or credit for one-time charges (late fee, visit fee) if the provider agrees, else 0."
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "lineItemIds",
+          "title",
+          "explanation",
+          "ask",
+          "estimatedMonthlySaving",
+          "estimatedOneTimeRefund",
+          "confidence"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Up to 3 short observations that are not flags, e.g. 'Taxes look normal for your area.'"
+    }
+  },
+  "required": [
+    "serviceType",
+    "currency",
+    "providerLabel",
+    "billTotals",
+    "chronology",
+    "lineItems",
+    "flags",
+    "notes"
+  ],
+  "additionalProperties": false
+}

@@ -1242,3 +1242,34 @@ mark.redacted {
   font-size: 0.85rem;
   color: var(--text-3);
 }
+
+/* Which engine produced the result */
+.engine-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+  margin-bottom: var(--s-3);
+}
+.engine {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  color: var(--text-2);
+}
+.engine--claude {
+  border-color: var(--save);
+  color: var(--save);
+}
+.engine--device {
+  border-color: var(--warn);
+  color: var(--warn);
+  background: var(--warn-soft);
+}

@@ -1,6 +1,6 @@
 "use client";
 import { useState, type RefObject } from "react";
-import { ArrowRight, Check, Copy, FilePlus2, Info, Phone, Mail, Repeat, RotateCcw, TriangleAlert, Sparkle } from "lucide-react";
+import { ArrowRight, Check, Copy, Cpu, FilePlus2, Info, Phone, Mail, Repeat, RotateCcw, Sparkle, Sparkles, TriangleAlert, WifiOff } from "lucide-react";
 import { CATEGORY_LABELS, FLAG_LABELS, type AnalyzeResponse, type Category, type Flag } from "@/lib/core/schema";
 import { CHANGE_LABELS, chronologyOf, computeChanges, isTaxLikeFee, type Change } from "@/lib/core/changes";
 import { totals } from "@/lib/core/normalize";
@@ -25,11 +25,18 @@ export function Results({
   headingRef,
   onReset,
   onAddBill,
+  onDevice = false,
+  online = true,
+  onRerun,
 }: {
   data: AnalyzeResponse;
   headingRef: RefObject<HTMLHeadingElement | null>;
   onReset: () => void;
   onAddBill: () => void;
+  /** True when the rules ran in the browser (offline or server unreachable). */
+  onDevice?: boolean;
+  online?: boolean;
+  onRerun?: () => void;
 }) {
   const { analysis: a, engine, notice } = data;
   const cur = a.currency;
@@ -96,6 +103,28 @@ export function Results({
   return (
     <div className="results">
       <div className="results__head">
+        <div className="engine-row">
+          <span className={`engine engine--${onDevice ? "device" : engine}`}>
+            {onDevice ? (
+              <>
+                <WifiOff size={14} aria-hidden="true" /> {online ? "On-device rules" : "Offline: on-device rules"}
+              </>
+            ) : engine === "claude" ? (
+              <>
+                <Sparkles size={14} aria-hidden="true" /> Reviewed by Claude
+              </>
+            ) : (
+              <>
+                <Cpu size={14} aria-hidden="true" /> Rule-based check
+              </>
+            )}
+          </span>
+          {onDevice && online && onRerun && (
+            <button type="button" className="btn btn--ghost btn--sm" onClick={onRerun}>
+              <Sparkles size={16} aria-hidden="true" /> Re-run with Claude
+            </button>
+          )}
+        </div>
         <h3 ref={headingRef} tabIndex={-1} className="stage__title">
           {title}
         </h3>
@@ -401,7 +430,8 @@ export function Results({
           <RotateCcw size={18} aria-hidden="true" /> Check another bill
         </button>
         <p className="results__engine">
-          {engine === "claude" ? "Reviewed by AI (Claude)." : "Basic rule-based check."} Estimates only, not financial or legal advice.
+          {engine === "claude" ? "Reviewed by AI (Claude)." : onDevice ? "Checked on this device with built-in rules." : "Basic rule-based check."} Estimates only, not
+          financial or legal advice.
         </p>
       </div>
     </div>

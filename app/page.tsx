@@ -36,8 +36,8 @@ const FAQ = [
     "Your name, address and account numbers are removed on your device before anything is sent, and you approve the exact text. The comparison between months is calculated, not guessed, so the old and new amounts always match your bills. And it's tested: an evaluation set of fictional bills measures how often it finds the right charges and changes.",
   ],
   [
-    "What happens if the AI is down?",
-    "You still get a result: BillCheck falls back to a built-in rule-based check and tells you so. It's less thorough, so try again later for a full review.",
+    "Does it work offline?",
+    "Yes. After your first visit BillCheck opens without internet (you can also install it from your browser). Offline, or if the AI is down, it checks your bill on your device with built-in rules, including what changed since last month, and says so. Re-run it with Claude when you're back online for a deeper review.",
   ],
 ] as const;
 

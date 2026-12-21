@@ -8,12 +8,13 @@
  *   --endpoint URL    posts to a deployed /api/analyze instead (uses its key)
  */
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
-import { billTotal, renderBill, type BillSpec } from "../lib/core/billText";
-import { computeChanges, lineKey, type Change } from "../lib/core/changes";
+import { renderBill } from "../lib/core/billText";
+import { computeChanges, type Change } from "../lib/core/changes";
 import { redact } from "../lib/core/redact";
 import { analyzeWithRules } from "../lib/core/rules";
-import type { Analysis, AnalyzeResponse, FlagType } from "../lib/core/schema";
+import type { Analysis, AnalyzeResponse } from "../lib/core/schema";
 import { EVAL_CASES } from "./cases";
+import { expectedChanges, expectedItems, type ExpectedItem } from "./expected";
 
 const args = process.argv.slice(2);
 const arg = (name: string) => {
@@ -24,16 +25,6 @@ const endpoint = arg("endpoint");
 const engine = endpoint ? "endpoint" : (arg("engine") ?? (process.env.ANTHROPIC_API_KEY ? "claude" : "rules"));
 const only = arg("only")?.split(",");
 const delay = Number(arg("delay") ?? (endpoint ? 8000 : 0));
-
-interface ExpectedItem {
-  key: string;
-  bill: number;
-  description: string;
-  amount: number;
-  category: string;
-  recurring: boolean;
-  flag?: FlagType;
-}
 
 function words(s: string) {
   return new Set(s.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((w) => w.length > 1));
@@ -122,27 +113,6 @@ function score(expected: ExpectedItem[], a: Analysis) {
   };
 }
 
-/** Ground truth for "what changed": the app's diff run on the specs themselves. */
-function expectedChanges(specs: BillSpec[]): Change[] {
-  if (specs.length < 2) return [];
-  const lineItems = specs.flatMap((b, bi) =>
-    b.items.map((it, ii) => ({
-      id: `e${bi + 1}:${ii}`,
-      key: it.k ?? lineKey(it.d),
-      bill: bi + 1,
-      description: it.d,
-      amount: it.a,
-      category: it.c,
-      recurring: it.r,
-    })),
-  );
-  const flags = lineItems
-    .filter((li) => specs[li.bill - 1].items[Number(li.id.split(":")[1])].flag === "promo_ending")
-    .map((li) => ({ type: "promo_ending" as const, lineItemIds: [li.id], title: "", explanation: "", ask: "", estimatedMonthlySaving: 0, estimatedOneTimeRefund: 0, confidence: "medium" as const }));
-  const chronology = specs.map((_, i) => i + 1).sort((x, y) => specs[x - 1].issueDate.localeCompare(specs[y - 1].issueDate));
-  return computeChanges({ lineItems, flags, chronology, billTotals: specs.map(billTotal) })?.changes ?? [];
-}
-
 const near = (x: number | null, y: number | null) => (x === null || y === null ? x === y : Math.abs(x - y) < 0.011);
 const sameChange = (p: Change, e: Change) => p.kind === e.kind && near(p.before, e.before) && near(p.after, e.after);
 
@@ -183,17 +153,7 @@ async function main() {
   for (const [i, c] of cases.entries()) {
     if (i > 0 && delay) await new Promise((r) => setTimeout(r, delay));
     const bills = c.bills.map((b) => ({ label: `${b.provider} · ${b.period}`, text: redact(renderBill(b)).text }));
-    const expected: ExpectedItem[] = c.bills.flatMap((b, bi) =>
-      b.items.map((it, ii) => ({
-        key: `${bi + 1}:${ii}`,
-        bill: bi + 1,
-        description: it.d,
-        amount: it.a,
-        category: it.c,
-        recurring: it.r,
-        flag: it.flag,
-      })),
-    );
+    const expected = expectedItems(c.bills);
     const t0 = Date.now();
     let res: AnalyzeResponse;
     try {

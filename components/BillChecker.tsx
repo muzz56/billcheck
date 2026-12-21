@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -10,6 +10,7 @@ import {
   ScanText,
   ShieldCheck,
   TriangleAlert,
+  WifiOff,
   Upload,
   X,
 } from "lucide-react";
@@ -36,6 +37,19 @@ interface BillEntry {
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
+function subscribeOnline(cb: () => void) {
+  window.addEventListener("online", cb);
+  window.addEventListener("offline", cb);
+  return () => {
+    window.removeEventListener("online", cb);
+    window.removeEventListener("offline", cb);
+  };
+}
+/** True while the browser reports a connection. Assumed online during server rendering. */
+function useOnline() {
+  return useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
+}
+
 const STEPS: { key: Stage; label: string }[] = [
   { key: "add", label: "Add bill" },
   { key: "review", label: "Check what's sent" },
@@ -51,6 +65,9 @@ export function BillChecker() {
   const [pasteText, setPasteText] = useState("");
   const [dragging, setDragging] = useState(false);
   const [result, setResult] = useState<AnalyzeResponse | null>(null);
+  /** The result came from the rules running in this browser, not from the server. */
+  const [onDevice, setOnDevice] = useState(false);
+  const online = useOnline();
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [showOriginal, setShowOriginal] = useState<string | null>(null);
@@ -172,6 +189,21 @@ export function BillChecker() {
       setStage("review");
       return;
     }
+    const runOnDevice = async (reason: "offline" | "unreachable") => {
+      // The same rules the server falls back to, run here. Nothing leaves the device.
+      const { analyzeWithRules } = await import("@/lib/core/rules");
+      setResult({
+        analysis: analyzeWithRules(payload.bills),
+        engine: "rules",
+        notice:
+          reason === "offline"
+            ? "You're offline, so this check ran on your device with built-in rules. Nothing was sent. Re-run it with Claude when you're back online for a deeper review."
+            : "We couldn't reach the server, so this check ran on your device with built-in rules. Nothing was sent.",
+      });
+      setOnDevice(true);
+      setStage("results");
+    };
+    if (!navigator.onLine) return runOnDevice("offline");
     try {
       const res = await fetch("/api/analyze", {
         method: "POST",
@@ -185,18 +217,11 @@ export function BillChecker() {
         return;
       }
       setResult(data as AnalyzeResponse);
+      setOnDevice(false);
       setStage("results");
     } catch {
       // Network failure: run the basic check on this device instead.
-      const { analyzeWithRules } = await import("@/lib/core/rules");
-      setResult({
-        analysis: analyzeWithRules(payload.bills),
-        engine: "rules",
-        notice: navigator.onLine
-          ? "We couldn't reach the server, so this is the basic rule-based check, run on your device."
-          : "You're offline, so this is the basic rule-based check, run on your device.",
-      });
-      setStage("results");
+      await runOnDevice(navigator.onLine ? "unreachable" : "offline");
     }
   };
 
@@ -413,6 +438,12 @@ export function BillChecker() {
               <p className="stage__sub">
                 Your details were replaced on this device. Check the text, hide anything else you like, then send it for analysis.
               </p>
+              {!online && (
+                <p className="alert alert--info" role="status">
+                  <WifiOff size={18} aria-hidden="true" /> You&rsquo;re offline. The bill will be checked on this device with built-in rules, and nothing will be
+                  sent.
+                </p>
+              )}
 
               <div className="redaction-summary" aria-label="What was hidden">
                 <ShieldCheck size={18} aria-hidden="true" />
@@ -584,7 +615,15 @@ export function BillChecker() {
 
           {stage === "results" && result && (
             <div className="stage" key="results">
-              <Results data={result} headingRef={headingRef} onReset={reset} onAddBill={addAnother} />
+              <Results
+                data={result}
+                headingRef={headingRef}
+                onReset={reset}
+                onAddBill={addAnother}
+                onDevice={onDevice}
+                online={online}
+                onRerun={analyze}
+              />
             </div>
           )}
         </div>

@@ -2,7 +2,7 @@
 
 **See what changed on your phone or internet bill, and get it removed.** BillCheck is a free web app that compares this month's phone, internet or TV bill with last month's, shows every new charge, price increase and promo that ended, flags the charges worth questioning, and writes a polite, firm call script and email to get them removed. Utility bills work too.
 
-Live: _set after deploy_ · No accounts, no ads, no tracking, no payments.
+Live: _set after deploy_ · No accounts, no ads, no tracking, no payments. Works offline with on-device rules; uses Claude for deeper analysis when online.
 
 ![BillCheck](docs/screenshot-desktop.png)
 
@@ -43,6 +43,17 @@ There are plenty of AI bill scanners, negotiation services that take a cut of th
 
 Company fees named like taxes (administrative, regulatory or cost recovery, network or line access, broadcast TV, regional sports) are listed separately as "set by the company", and real taxes and government charges are shown as non-negotiable. They aren't counted as savings unless they went up or are new.
 
+## Offline mode
+
+BillCheck is an installable PWA. A service worker (generated after each build by [`scripts/build-sw.mjs`](scripts/build-sw.mjs)) caches:
+
+- **The app shell:** both pages, every hashed file in `/_next/static` (code, CSS, fonts), the manifest and icons, the sample bills, and the pdf.js worker. These go in a cache named after the build id, so a new deploy installs a fresh cache and deletes the old one.
+- **OCR:** the Tesseract worker, the English data and only the core build this browser will use (about 7 MB). This cache is named after a hash of the files, so it's only re-downloaded when they change. It's fetched in the background once the app is ready, skipped when the browser asks to save data, and also filled the first time a photo is read.
+
+`/api/*` requests, POSTs and React Server Component payloads are never cached, and neither is any bill content.
+
+When the browser is offline, or `/api/analyze` can't be reached, the same rules engine runs in the browser ([`lib/core/rules.ts`](lib/core/rules.ts)), including "What changed". Results show an "Offline: on-device rules" badge and offer **Re-run with Claude** once you're back online. Results always say which engine produced them (Claude, server rules, or on-device rules), and the eval report records the engine too.
+
 ## Privacy design
 
 Privacy is a feature, not a footnote, so it's built into the flow:
@@ -51,7 +62,7 @@ Privacy is a feature, not a footnote, so it's built into the flow:
 - **Redaction runs twice.** [`lib/core/redact.ts`](lib/core/redact.ts) replaces names (after labels like "Customer:" and on the line above a street address, plus every repeat), street addresses, PO boxes, US ZIP, Canadian and UK postcodes, labeled account/reference/meter numbers, any long digit run, phone numbers, emails and card digits. Toll-free numbers are kept because they're the provider's. The server runs the same redaction again before calling the model.
 - **The user approves the exact text.** Nothing is sent until they press Analyze on the review screen.
 - **No file names, no storage, no logs of content.** Bills are sent as "Bill 1", "Bill 2". The API route keeps nothing and logs only an error reason code.
-- **No cookies, no analytics.** The only thing saved is the theme choice in `localStorage`. Rate limiting uses a one-way hash of the IP, kept in memory only.
+- **No cookies, no analytics.** The only things saved are the theme choice in `localStorage` and the offline app files in the service worker cache (never bills). Rate limiting uses a one-way hash of the IP, kept in memory only.
 - A test checks that no customer name, street, account number, phone or email from any of the 47 eval statements survives redaction, and that every charge amount does. (It caught a street with no suffix, "2210 Kingsway", which is now found by the city line under it.)
 
 The [privacy page](app/privacy/page.tsx) says this in plain language, including that redaction can miss unusual cases.
@@ -61,6 +72,7 @@ The [privacy page](app/privacy/page.tsx) says this in plain language, including 
 ```
 app/
   page.tsx                landing page (server component) + <BillChecker/>
+  manifest.ts             installable PWA manifest
   api/analyze/route.ts    POST: validate → rate limit → redact again → Claude → fallback to rules
   privacy/, not-found, error, global-error, sitemap, robots, manifest, OG image, icons
 components/
@@ -79,6 +91,7 @@ lib/server/
   claude.ts               Anthropic SDK call with structured output
   rateLimit.ts            per-IP sliding window + global cap
 lib/client/extract.ts     pdf.js + Tesseract.js extraction
+scripts/build-sw.mjs      writes public/sw.js after next build (versioned offline caches)
 eval/                     34-case eval set (13 month-over-month pairs) and runner
 ```
 
@@ -88,7 +101,7 @@ eval/                     34-case eval set (13 month-over-month pairs) and runne
 
 **Security headers.** CSP (self only, `wasm-unsafe-eval` and `blob:` workers for OCR), `frame-ancestors 'none'`, `Referrer-Policy`, `Permissions-Policy`, `X-Content-Type-Options`, COOP.
 
-**Ready for Expo.** `lib/core` has no Next.js, DOM or Node imports. A React Native app can reuse the schemas, redaction, scripts and the `/api/analyze` contract (`AnalyzeRequest` → `AnalyzeResponse`). The route accepts requests without an `Origin` header, which is what native apps send.
+**Shared core for the mobile app.** `lib/core` is pure TypeScript with zod as its only dependency (no DOM, Node, Next.js or network code; a test enforces it). The React Native (Expo) app imports it directly: schemas, redaction, rules, "what changed", scripts and the `/api/analyze` contract (`AnalyzeRequest` → `AnalyzeResponse`). The route accepts requests without an `Origin` header, which is what native apps send. See [`lib/core/README.md`](lib/core/README.md) for the public functions and schema, [`docs/analysis.schema.json`](docs/analysis.schema.json) for a JSON Schema export, and [`eval/cases.json`](eval/cases.json) for the eval bills with expected results (`npm run export:core` regenerates both, and a test fails if they're stale).
 
 ## Eval
 
