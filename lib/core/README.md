@@ -28,6 +28,9 @@ bill text ──redact()──▶ redacted text ──▶ analyzeWithRules()  (o
 | `redact.ts` | `redact(text, extraTerms?)` | Replaces names, addresses, account/phone/card numbers and emails with placeholders such as `[NAME]` or `[ACCOUNT #]`. Returns `{ text, redactions, segments, counts }`. Keeps toll-free provider numbers and every amount. |
 | `rules.ts` | `analyzeWithRules(bills)` | Offline analyzer: `{ label, text }[]` → `Analysis`. Same output shape as the model. |
 | | `parseLines(text)`, `categorize(description, amount)`, `detectStatementDate(text)` | Building blocks of the rules engine. |
+| | `notes(analysis)` | Up to 3 plain-language notes from the latest bill: "nothing changed apart from taxes", company fees named like taxes, and the tax total. `analyzeWithRules` uses it; it works on any `Analysis`. |
+| | `detectCurrency(text)`, `detectProvider(text)` | ISO currency code (from £, €, Canadian tax names or postal codes, else USD) and the provider name from the first line with no digits or placeholders (else "your provider"). |
+| | `CHARGE_PATTERNS` | Frozen table of the charge-type regexes (`lateFee`, `governmentTax`, `oneTime`, `equipment`, `companyFee`, `addOn`, `plan`, `avoidableFee`, `overage`, `devicePayment`, `autopay`, `promo`...). `categorize()` and every rules flag check use it, so other code can share one source. All are case-insensitive and have no `g` flag, so `.test()` is safe to reuse. |
 | `changes.ts` | `computeChanges(analysis)` | Compares the latest bill with the one before it (by `chronology`), matching line items by `key`. Returns `ChangeReport \| null` (null for one bill). |
 | | `lineKey(description)` | Fallback key from a printed description (lowercase words, no numbers or brackets). |
 | | `chronologyOf(a)`, `latestBillOf(a)` | Validated bill order and the latest bill number. |

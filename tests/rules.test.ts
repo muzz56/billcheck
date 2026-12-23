@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeWithRules, categorize, parseLines } from "@/lib/core/rules";
+import { analyzeWithRules, categorize, CHARGE_PATTERNS, detectCurrency, detectProvider, notes, parseLines } from "@/lib/core/rules";
 import { normalizeAnalysis, totals } from "@/lib/core/normalize";
 import { buildCallScript, buildMessage } from "@/lib/core/scripts";
 import { AnalyzeRequestSchema, LIMITS, type Analysis } from "@/lib/core/schema";
@@ -75,5 +75,40 @@ describe("request validation", () => {
     expect(AnalyzeRequestSchema.safeParse({ bills: Array(LIMITS.maxBills + 1).fill(bill) }).success).toBe(false);
     expect(AnalyzeRequestSchema.safeParse({ bills: [{ label: "B", text: "x".repeat(LIMITS.maxCharsPerBill + 1) }] }).success).toBe(false);
     expect(AnalyzeRequestSchema.safeParse({ bills: [bill] }).success).toBe(true);
+  });
+});
+
+describe("rules building blocks for the mobile app", () => {
+  it("detects currency and provider from statement text", () => {
+    expect(detectCurrency("Total £42.00")).toBe("GBP");
+    expect(detectCurrency("Total €42.00")).toBe("EUR");
+    expect(detectCurrency("HST 13%  $5.20")).toBe("CAD");
+    expect(detectCurrency("Vancouver BC V5K 0A1")).toBe("CAD");
+    expect(detectCurrency("Total $42.00")).toBe("USD");
+    expect(detectProvider("FERNWAY FIBRE\nAccount 1234\n")).toBe("Fernway Fibre");
+    expect(detectProvider("[NAME]\n123 Main St")).toBe("your provider");
+  });
+
+  it("notes() matches the notes analyzeWithRules returns", () => {
+    const bills = [
+      { label: "Oct", text: "Statement date: Oct 1, 2026\nPlan  $50.00\nNetwork access fee  $3.00\nHST  $6.89\nTotal amount due  $59.89" },
+      { label: "Nov", text: "Statement date: Nov 1, 2026\nPlan  $50.00\nNetwork access fee  $3.00\nHST  $6.89\nTotal amount due  $59.89" },
+    ];
+    const a = analyzeWithRules(bills);
+    expect(notes(a)).toEqual(a.notes);
+    expect(a.notes[0]).toBe("Nothing changed between these two bills apart from taxes.");
+    expect(a.notes.some((n) => n.startsWith("Network access fee is a company fee"))).toBe(true);
+  });
+
+  it("CHARGE_PATTERNS are case-insensitive, stateless and drive categorize()", () => {
+    for (const [name, re] of Object.entries(CHARGE_PATTERNS)) {
+      expect(re.flags, name).toContain("i");
+      expect(re.flags, name).not.toContain("g");
+      expect(re.flags, name).not.toContain("y");
+    }
+    expect(Object.isFrozen(CHARGE_PATTERNS)).toBe(true);
+    expect(CHARGE_PATTERNS.overage.test("DATA OVERAGE")).toBe(true);
+    expect(CHARGE_PATTERNS.autopay.test("Autopay discount")).toBe(true);
+    expect(categorize("Modem rental", 12)).toBe("equipment");
   });
 });

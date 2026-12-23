@@ -2,7 +2,7 @@
  * Rule-based analyzer. It is the fallback when the model is unavailable and
  * the baseline in the eval. Pure TypeScript: no network, no DOM.
  */
-import { computeChanges, isFinalMonth, isTaxLikeFee, lineKey } from "./changes";
+import { chronologyOf, computeChanges, isFinalMonth, isTaxLikeFee, latestBillOf, lineKey } from "./changes";
 import type { Analysis, Category, Flag, LineItem, ServiceType } from "./schema";
 
 interface Bill {
@@ -81,21 +81,64 @@ export function parseLines(text: string): { items: RawLine[]; totalDue: number |
 }
 
 const UTILITY_USAGE = /\b(kwh|therms?|ccf|gallons|m3|cubic|energy charge|delivery charge|distribution|transmission|supply charge|water usage|sewer)\b/i;
+const DEVICE_PAYMENT = /\b(device payment|device installment|phone payment|installment|financing|device balance)\b/i;
+const AUTOPAY = /\b(auto-?pay|automatic payment|pre-?authori[sz]ed|paperless|e-?bill)\b/i;
+const OWN_EQUIPMENT = /\b(customer[- ]owned|you own your|own (?:modem|router|equipment)|byo(?:d|m)?)\b/i;
+const PROMO = /\b(promo|promotional|loyalty|introductory|offer|discount|credit|welcome|bonus)\b/i;
+
+/**
+ * Charge-type patterns, shared by categorize(), the flag checks and the mobile app.
+ * All are case-insensitive and none use the `g` flag, so `.test()` has no state.
+ * categorize() tries them in the order listed in its body; the rest are used by flags.
+ */
+export const CHARGE_PATTERNS = Object.freeze({
+  // categorize(), in order
+  lateFee: /\blate\b|past due fee|overdue/i,
+  credit: /\b(credit|discount|rebate|savings)\b/i,
+  governmentTax: /\b(tax|gst|hst|pst|qst|vat|911|e911|franchise fee|universal service fund|municipal|county|city fee)\b/i,
+  oneTime:
+    /\b(activation|installation|install|technician|setup|set-up|one[- ]time|connection fee|visit|restocking|change fee|upgrade fee|sim card|sim replacement|replacement fee|sim fee)\b/i,
+  lineRental: /\bline rental\b/i,
+  pack: /\b(pack|package|bundle|add-on|addon|plan)\b/i,
+  calling: /\b(international|long distance|calling|roaming|travel)\b/i,
+  utilityUsage: UTILITY_USAGE,
+  usage: /\b(pay-per-view|ppv|roaming|day pass|overage|long distance|international|usage|data top-?up|movie rental)\b/i,
+  equipment: /\b(rental|lease|receivers?|gateway|modem|router|extender|set[- ]top|device payment|equipment|installment|financing)\b/i,
+  companyFee: /\b(fee|surcharge|recovery|administrative|regulatory)\b/i,
+  serviceCharge: /\bservice charge\b/i,
+  addOn:
+    /\b(protection|insurance|warranty|premium|add-on|addon|music|streaming|movies|dvr|identity|antivirus|security|shield|care plan|bundle extra|voicemail|caller id|channels|extra pack|sports extra|cinema|cloud|backup|storage|hotspot)\b/i,
+  plan: /\b(plan|package|service|unlimited|internet|mbps|gig|fiber|fibre|basic|line|tv|talk|text|data)\b/i,
+  // flag checks
+  avoidableFee:
+    /\b(paper|statement fee|invoice fee|bill fee|pay(?:ment)? by (?:phone|mail|card)|convenience fee|processing fee|non-autopay|cheque|check payment)\b/i,
+  rentedEquipment: /\b(rental|lease|receivers?|gateway|modem|router|extender|set[- ]top)\b/i,
+  tvBox: /\b(receivers?|set[- ]top|box)\b/i,
+  ownEquipment: OWN_EQUIPMENT,
+  dvr: /\bdvr\b/i,
+  protection: /\b(protection|insurance|warranty|care plan|shield)\b/i,
+  overage: /\b(overage|over your|extra data|data top-?up)\b/i,
+  devicePayment: DEVICE_PAYMENT,
+  deviceCredit: /\b(device|phone|trade-?in|handset)\b/i,
+  autopay: AUTOPAY,
+  promo: PROMO,
+});
+const P = CHARGE_PATTERNS;
 
 export function categorize(description: string, amount: number): Category {
   const d = description.toLowerCase();
-  if (/\blate\b|past due fee|overdue/.test(d)) return "late_fee";
-  if (amount < 0 || /\b(credit|discount|rebate|savings)\b/.test(d)) return "discount";
-  if (/\b(tax|gst|hst|pst|qst|vat|911|e911|franchise fee|universal service fund|municipal|county|city fee)\b/.test(d)) return "government_tax";
-  if (/\b(activation|installation|install|technician|setup|set-up|one[- ]time|connection fee|visit|restocking|change fee|upgrade fee|sim card|sim replacement|replacement fee|sim fee)\b/.test(d)) return "one_time";
-  if (/\bline rental\b/.test(d)) return "plan";
-  if (/\b(pack|package|bundle|add-on|addon|plan)\b/.test(d) && /\b(international|long distance|calling|roaming|travel)\b/.test(d)) return "add_on";
-  if (UTILITY_USAGE.test(d)) return "usage";
-  if (/\b(pay-per-view|ppv|roaming|day pass|overage|long distance|international|usage|data top-?up|movie rental)\b/.test(d)) return "usage";
-  if (/\b(rental|lease|receivers?|gateway|modem|router|extender|set[- ]top|device payment|equipment|installment|financing)\b/.test(d)) return "equipment";
-  if (/\b(fee|surcharge|recovery|administrative|regulatory)\b/.test(d) && !/\bservice charge\b/.test(d)) return "company_fee";
-  if (/\b(protection|insurance|warranty|premium|add-on|addon|music|streaming|movies|dvr|identity|antivirus|security|shield|care plan|bundle extra|voicemail|caller id|channels|extra pack|sports extra|cinema|cloud|backup|storage|hotspot)\b/.test(d)) return "add_on";
-  if (/\b(plan|package|service|unlimited|internet|mbps|gig|fiber|fibre|basic|line|tv|talk|text|data)\b/.test(d)) return "plan";
+  if (P.lateFee.test(d)) return "late_fee";
+  if (amount < 0 || P.credit.test(d)) return "discount";
+  if (P.governmentTax.test(d)) return "government_tax";
+  if (P.oneTime.test(d)) return "one_time";
+  if (P.lineRental.test(d)) return "plan";
+  if (P.pack.test(d) && P.calling.test(d)) return "add_on";
+  if (P.utilityUsage.test(d)) return "usage";
+  if (P.usage.test(d)) return "usage";
+  if (P.equipment.test(d)) return "equipment";
+  if (P.companyFee.test(d) && !P.serviceCharge.test(d)) return "company_fee";
+  if (P.addOn.test(d)) return "add_on";
+  if (P.plan.test(d)) return "plan";
   return "other";
 }
 
@@ -116,14 +159,16 @@ function detectService(text: string): ServiceType {
   return on[0];
 }
 
-function detectCurrency(text: string): string {
+/** ISO currency code from symbols, Canadian tax names or a Canadian postal code; USD otherwise. */
+export function detectCurrency(text: string): string {
   if (/£/.test(text)) return "GBP";
   if (/€/.test(text)) return "EUR";
   if (/\b(HST|GST|PST|QST)\b/.test(text) || /\b(ON|BC|AB|QC|MB|SK|NS|NB|NL|PE)\s+[A-Z]\d[A-Z]/.test(text)) return "CAD";
   return "USD";
 }
 
-function detectProvider(text: string): string {
+/** Provider name from the first line with no digits or placeholders, else "your provider". */
+export function detectProvider(text: string): string {
   const first = text.split("\n").map((l) => l.trim()).find((l) => l && !/\[|\d/.test(l));
   if (!first || first.length > 40) return "your provider";
   return first
@@ -161,10 +206,6 @@ export function detectStatementDate(text: string): number | null {
   }
   return null;
 }
-
-const DEVICE_PAYMENT = /\b(device payment|device installment|phone payment|installment|financing|device balance)\b/i;
-const AUTOPAY = /\b(auto-?pay|automatic payment|pre-?authori[sz]ed|paperless|e-?bill)\b/i;
-const OWN_EQUIPMENT = /\b(customer[- ]owned|you own your|own (?:modem|router|equipment)|byo(?:d|m)?)\b/i;
 
 export function analyzeWithRules(bills: Bill[]): Analysis {
   const all = bills.map((b) => b.text).join("\n");
@@ -217,7 +258,7 @@ export function analyzeWithRules(bills: Bill[]): Analysis {
 
   for (const li of onLatest) {
     const d = li.description.toLowerCase();
-    if (/\b(paper|statement fee|invoice fee|bill fee|pay(?:ment)? by (?:phone|mail|card)|convenience fee|processing fee|non-autopay|cheque|check payment)\b/.test(d)) {
+    if (P.avoidableFee.test(d)) {
       flags.push({
         type: "avoidable_fee",
         lineItemIds: [li.id],
@@ -239,9 +280,9 @@ export function analyzeWithRules(bills: Bill[]): Analysis {
         estimatedOneTimeRefund: li.amount,
         confidence: "medium",
       });
-    } else if (li.category === "equipment" && /\b(rental|lease|receivers?|gateway|modem|router|extender|set[- ]top)\b/.test(d)) {
-      const tv = /\b(receivers?|set[- ]top|box)\b/.test(d);
-      const owned = !tv && OWN_EQUIPMENT.test(latestText);
+    } else if (li.category === "equipment" && P.rentedEquipment.test(d)) {
+      const tv = P.tvBox.test(d);
+      const owned = !tv && P.ownEquipment.test(latestText);
       flags.push({
         type: "equipment_rental",
         lineItemIds: [li.id],
@@ -260,8 +301,8 @@ export function analyzeWithRules(bills: Bill[]): Analysis {
         estimatedOneTimeRefund: 0,
         confidence: owned ? "high" : tv ? "low" : "medium",
       });
-    } else if (li.category === "add_on" && !/\bdvr\b/.test(d)) {
-      const protection = /\b(protection|insurance|warranty|care plan|shield)\b/.test(d);
+    } else if (li.category === "add_on" && !P.dvr.test(d)) {
+      const protection = P.protection.test(d);
       flags.push({
         type: "add_on",
         lineItemIds: [li.id],
@@ -274,7 +315,7 @@ export function analyzeWithRules(bills: Bill[]): Analysis {
         estimatedOneTimeRefund: 0,
         confidence: "medium",
       });
-    } else if (li.category === "usage" && !li.recurring && li.amount > 0 && /\b(overage|over your|extra data|data top-?up)\b/.test(d)) {
+    } else if (li.category === "usage" && !li.recurring && li.amount > 0 && P.overage.test(d)) {
       flags.push({
         type: "usage_charge",
         lineItemIds: [li.id],
@@ -302,7 +343,7 @@ export function analyzeWithRules(bills: Bill[]): Analysis {
   }
 
   // Device payments: still charged after the last installment, or the credit stopped early.
-  for (const li of onLatest.filter((x) => x.category === "equipment" && DEVICE_PAYMENT.test(x.description))) {
+  for (const li of onLatest.filter((x) => x.category === "equipment" && P.devicePayment.test(x.description))) {
     const before = earlier(li).find((x) => isFinalMonth(x.description));
     const overrun = li.description.match(/\b(\d+)\s*(?:of|\/)\s*(\d+)\b/);
     if (before || (overrun && Number(overrun[1]) > Number(overrun[2]))) {
@@ -319,9 +360,9 @@ export function analyzeWithRules(bills: Bill[]): Analysis {
     }
   }
   if (previous) {
-    for (const credit of onPrevious.filter((x) => x.amount < 0 && /\b(device|phone|trade-?in|handset)\b/i.test(x.description) && !isFinalMonth(x.description))) {
+    for (const credit of onPrevious.filter((x) => x.amount < 0 && P.deviceCredit.test(x.description) && !isFinalMonth(x.description))) {
       const still = onLatest.some((x) => sameKey(x, credit));
-      const payment = onLatest.find((x) => x.category === "equipment" && DEVICE_PAYMENT.test(x.description));
+      const payment = onLatest.find((x) => x.category === "equipment" && P.devicePayment.test(x.description));
       if (!still && payment) {
         flags.push({
           type: "device_payment",
@@ -340,10 +381,9 @@ export function analyzeWithRules(bills: Bill[]): Analysis {
   // Promotions that end soon, or ended since the last bill.
   const promoEnding =
     /(promo|promotional|discount|credit|offer)[^\n]{0,90}\b(ends?|expires?|expiring|final|last|will go up)\b|\b(ends?|expires?)\b[^\n]{0,60}(promo|promotional|discount|credit)/i;
-  const PROMO = /\b(promo|promotional|loyalty|introductory|offer|discount|credit|welcome|bonus)\b/i;
   for (const li of onLatest) {
-    if (li.category !== "discount" || AUTOPAY.test(li.description)) continue;
-    if (PROMO.test(li.description) && (isFinalMonth(li.description) || promoEnding.test(latestText))) {
+    if (li.category !== "discount" || P.autopay.test(li.description)) continue;
+    if (P.promo.test(li.description) && (isFinalMonth(li.description) || promoEnding.test(latestText))) {
       flags.push({
         type: "promo_ending",
         lineItemIds: [li.id],
@@ -360,7 +400,7 @@ export function analyzeWithRules(bills: Bill[]): Analysis {
     for (const credit of onPrevious.filter((x) => x.amount < 0)) {
       if (onLatest.some((x) => sameKey(x, credit))) continue;
       if (flags.some((f) => f.lineItemIds.includes(credit.id))) continue;
-      if (AUTOPAY.test(credit.description)) {
+      if (P.autopay.test(credit.description)) {
         flags.push({
           type: "missing_discount",
           lineItemIds: [credit.id],
@@ -371,7 +411,7 @@ export function analyzeWithRules(bills: Bill[]): Analysis {
           estimatedOneTimeRefund: 0,
           confidence: "high",
         });
-      } else if (PROMO.test(credit.description) && !/\b(device|phone|trade-?in|handset)\b/i.test(credit.description)) {
+      } else if (P.promo.test(credit.description) && !P.deviceCredit.test(credit.description)) {
         flags.push({
           type: "promo_ending",
           lineItemIds: [credit.id],
@@ -387,7 +427,7 @@ export function analyzeWithRules(bills: Bill[]): Analysis {
   }
   // An autopay discount the bill advertises but doesn't apply.
   const offer = latestText.match(/\b(?:save|get|discount of)\s*[$£€]?\s?(\d+(?:\.\d{2})?)[^\n]{0,40}?\b(auto-?pay|paperless|e-?bill|pre-?authori[sz]ed)/i);
-  if (offer && !onLatest.some((x) => x.amount < 0 && AUTOPAY.test(x.description)) && !flags.some((f) => f.type === "missing_discount")) {
+  if (offer && !onLatest.some((x) => x.amount < 0 && P.autopay.test(x.description)) && !flags.some((f) => f.type === "missing_discount")) {
     const plan = onLatest.find((x) => x.category === "plan") ?? onLatest[0];
     if (plan) {
       const value = Number(offer[1]);
@@ -459,21 +499,6 @@ export function analyzeWithRules(bills: Bill[]): Analysis {
     }
   }
 
-  const taxes = onLatest.filter((l) => l.category === "government_tax").reduce((s, l) => s + l.amount, 0);
-  const taxLike = onLatest.filter((l) => isTaxLikeFee(l));
-  const fees = onLatest.filter((l) => l.category === "company_fee").reduce((s, l) => s + l.amount, 0);
-  const notes: string[] = [];
-  if (taxLike.length) {
-    notes.push(
-      taxLike.length === 1
-        ? `${taxLike[0].description} is a company fee, not a tax: the provider sets it, so it's really part of the price of your service.`
-        : `${taxLike.map((l) => l.description).join(", ")} are company fees, not taxes: the provider sets them, so they're really part of the price of your service.`,
-    );
-  } else if (fees > 0) {
-    notes.push(`Company fees are ${money(fees)}. They look like taxes but the provider sets them.`);
-  }
-  if (taxes > 0) notes.push(`Taxes and government charges are ${money(taxes)}. These are set by law and can't be negotiated.`);
-
   const analysis: Analysis = {
     serviceType,
     currency,
@@ -482,11 +507,37 @@ export function analyzeWithRules(bills: Bill[]): Analysis {
     chronology,
     lineItems,
     flags,
-    notes,
+    notes: [],
   };
-  if (previous && !computeChanges(analysis)?.changes.length) {
-    notes.unshift("Nothing changed between these two bills apart from taxes.");
-  }
-  analysis.notes = notes.slice(0, 3);
+  analysis.notes = notes(analysis);
   return analysis;
+}
+
+/**
+ * Up to 3 plain-language notes for an analysis: "nothing changed" when two bills differ only
+ * in taxes, company fees named like taxes (or the company-fee total), and the tax total.
+ * Uses the latest bill by chronology. Pure: reads the analysis, returns new strings.
+ */
+export function notes(analysis: Pick<Analysis, "currency" | "chronology" | "billTotals" | "lineItems" | "flags">): string[] {
+  const latest = latestBillOf(analysis);
+  const onLatest = analysis.lineItems.filter((li) => li.bill === latest);
+  const money = (v: number) => fmt(Math.abs(v), analysis.currency);
+  const taxes = onLatest.filter((l) => l.category === "government_tax").reduce((s, l) => s + l.amount, 0);
+  const taxLike = onLatest.filter((l) => isTaxLikeFee(l));
+  const fees = onLatest.filter((l) => l.category === "company_fee").reduce((s, l) => s + l.amount, 0);
+  const out: string[] = [];
+  if (chronologyOf(analysis).length > 1 && !computeChanges(analysis)?.changes.length) {
+    out.push("Nothing changed between these two bills apart from taxes.");
+  }
+  if (taxLike.length) {
+    out.push(
+      taxLike.length === 1
+        ? `${taxLike[0].description} is a company fee, not a tax: the provider sets it, so it's really part of the price of your service.`
+        : `${taxLike.map((l) => l.description).join(", ")} are company fees, not taxes: the provider sets them, so they're really part of the price of your service.`,
+    );
+  } else if (fees > 0) {
+    out.push(`Company fees are ${money(fees)}. They look like taxes but the provider sets them.`);
+  }
+  if (taxes > 0) out.push(`Taxes and government charges are ${money(taxes)}. These are set by law and can't be negotiated.`);
+  return out.slice(0, 3);
 }
